@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "563c0608-0e41-4330-a46c-6353115e23d5",
+  "status": "current",
+  "command": "deliver",
+  "type": "dataflow",
+  "input": "C:\\news\\.archify\\dataflow-news-pipeline-20261206-214440\\candidate.json",
+  "output": "C:\\news\\.archify\\dataflow-news-pipeline-20261206-214440\\news-pipeline.html",
+  "specification": {
+    "sha256": "1216f3ca2428ea6d4fa3335cff39671f72516970b9107e0942346a950c458be0",
+    "bytes": 6450
+  },
+  "artifact": {
+    "sha256": "abcfe3061e73f4442addedc487fa596b8bcb5d4d41f507f32fc77bbe2c7c0bd9",
+    "bytes": 837104
+  }
+}

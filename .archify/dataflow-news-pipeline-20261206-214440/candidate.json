@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Panj Darya: how news reaches the reader",
+    "output": ".archify/dataflow-news-pipeline-20261206-214440/news-pipeline.html",
+    "locale": "en",
+    "quality_profile": "showcase"
+  },
+  "stages": [
+    { "label": "Sources" },
+    { "label": "Fetch & check" },
+    { "label": "Cache & store" },
+    { "label": "Merge & pick" },
+    { "label": "Readers" }
+  ],
+  "nodes": [
+    { "id": "publishers", "type": "external", "label": "Publisher RSS", "sublabel": "HT, IE, BBC, ABP, Amar Ujala", "stage": 0, "row": 0, "tag": "per section" },
+    { "id": "gnews", "type": "external", "label": "Google News", "sublabel": "search RSS per topic", "stage": 0, "row": 1, "tag": "en / hi / pa" },
+    { "id": "editor", "type": "frontend", "label": "Editor", "sublabel": "/[lang]/newsroom form", "stage": 0, "row": 3, "tag": "password" },
+    { "id": "fetch", "type": "backend", "label": "fetchFeed", "sublabel": "9s timeout, ISR 5 min", "stage": 1, "row": 0, "tag": "lib/news.ts" },
+    { "id": "parse", "type": "backend", "label": "parseFeed", "sublabel": "fast-xml-parser, images", "stage": 1, "row": 1, "tag": "lib/parse.ts" },
+    { "id": "actions", "type": "security", "label": "Server actions", "sublabel": "session + Zod checks", "stage": 1, "row": 3, "tag": "publish / delete" },
+    { "id": "memo", "type": "backend", "label": "Feed memo", "sublabel": "90s, 30s after a failure", "stage": 2, "row": 0, "tag": "in memory" },
+    { "id": "archive", "type": "database", "label": "Story archive", "sublabel": "4000 per language", "stage": 2, "row": 1, "tag": "in memory" },
+    { "id": "store", "type": "database", "label": "newsroom.json", "sublabel": "data/, atomic writes", "stage": 2, "row": 3, "tag": "on disk" },
+    { "id": "uploads", "type": "database", "label": "data/uploads", "sublabel": "JPG, PNG, WebP", "stage": 2, "row": 4, "tag": "on disk" },
+    { "id": "merge", "type": "backend", "label": "News merge", "sublabel": "getSection, getArticle", "stage": 3, "row": 1, "tag": "dedupe, newest first" },
+    { "id": "rank", "type": "backend", "label": "Rank & select", "sublabel": "trending, search, related", "stage": 3, "row": 0, "tag": "lib/rank.ts" },
+    { "id": "pages", "type": "frontend", "label": "Pages", "sublabel": "home, section, story", "stage": 4, "row": 0, "tag": "ISR 5 min" },
+    { "id": "live", "type": "cloud", "label": "/api/live", "sublabel": "top 20 as JSON", "stage": 4, "row": 1, "tag": "CDN 60s" },
+    { "id": "ticker", "type": "frontend", "label": "Ticker + live panel", "sublabel": "browser polls", "stage": 4, "row": 2, "tag": "every 2 min" },
+    { "id": "outputs", "type": "frontend", "label": "RSS + sitemap", "sublabel": "search page too", "stage": 4, "row": 3, "tag": "all stories" },
+    { "id": "media", "type": "cloud", "label": "/media/[file]", "sublabel": "uploaded photos", "stage": 4, "row": 4, "tag": "cached 1 year" }
+  ],
+  "flows": [
+    { "id": "rss-xml", "from": "publishers", "to": "fetch", "label": "RSS XML", "classification": "every 5 min", "variant": "emphasis" },
+    { "id": "search-rss", "from": "gnews", "to": "fetch", "label": "search RSS", "classification": "fills thin sections" },
+    { "id": "xml-text", "from": "fetch", "to": "parse", "label": "XML text", "classification": "failed feed skipped", "variant": "emphasis" },
+    { "id": "articles", "from": "parse", "to": "memo", "label": "Article list", "classification": "id, slug, category", "variant": "emphasis" },
+    { "id": "remember", "from": "memo", "to": "archive", "label": "remember()", "classification": "keeps old links" },
+    { "id": "feed-stories", "from": "memo", "to": "merge", "label": "fresh stories", "classification": "10-day window", "variant": "emphasis" },
+    { "id": "old-links", "from": "archive", "to": "merge", "label": "older stories", "classification": "permalink fallback" },
+    { "id": "story-form", "from": "editor", "to": "actions", "label": "story + photo", "classification": "signed-in only", "variant": "security" },
+    { "id": "create-post", "from": "actions", "to": "store", "label": "createPost", "classification": "queued writes" },
+    { "id": "photo-bytes", "from": "actions", "to": "uploads", "label": "photo bytes", "classification": "type checked" },
+    { "id": "own-stories", "from": "store", "to": "merge", "label": "own stories", "classification": "read on every call", "variant": "emphasis" },
+    { "id": "merged", "from": "merge", "to": "rank", "label": "merged stories", "variant": "emphasis" },
+    { "id": "sections", "from": "rank", "to": "pages", "label": "page sections", "classification": "no repeats", "variant": "emphasis" },
+    { "id": "top-twenty", "from": "merge", "to": "live", "label": "breaking list" },
+    { "id": "poll", "from": "live", "to": "ticker", "label": "JSON poll", "classification": "async refresh", "variant": "dashed" },
+    { "id": "all-stories", "from": "merge", "to": "outputs", "label": "all stories" },
+    { "id": "photo-file", "from": "uploads", "to": "media", "label": "photo file" }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Feed path",
+      "items": [
+        "Each language has its own feed list per section, plus a top-stories list (lib/feeds.ts)",
+        "A feed that times out or fails is logged and skipped; the section renders from the others",
+        "Stories are deduplicated by id and by headline, then sorted newest first"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Newsroom path",
+      "items": [
+        "Editors sign in with EDITOR_PASSWORD; an HMAC-signed cookie lasts 8 hours",
+        "They choose language and section; Zod checks every field on the server",
+        "Publishing calls revalidatePath for that language, so pages refresh at once"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Freshness layers",
+      "items": [
+        "Pages and feed fetches: ISR, 5 minutes",
+        "Feed memo: 90 seconds, or 30 seconds after a failed feed",
+        "/api/live: 60 seconds at the CDN; the browser polls it every 2 minutes"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "How stories are picked",
+      "items": [
+        "Trending: stories covered by the most newsrooms, by shared keywords",
+        "The home page lead is the newest story with a photo; take() stops repeats",
+        "Search scores headline and summary matches in all three scripts"
+      ]
+    }
+  ]
+}

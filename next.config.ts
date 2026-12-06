@@ -1,9 +1,21 @@
 import type { NextConfig } from "next";
 
+// News feeds are cached with time-based ISR (route `revalidate` + fetch
+// `next.revalidate`), so this project uses the previous caching model rather
+// than Cache Components.
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  poweredByHeader: false,
+  experimental: {
+    serverActions: {
+      // Newsroom stories can carry a photo of up to 3 MB.
+      bodySizeLimit: "4mb",
+    },
+  },
+  images: {
+    // Article images come from many publisher CDNs; render them directly
+    // instead of proxying arbitrary hosts through the image optimizer.
+    unoptimized: true,
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -11,6 +23,18 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
+    ];
   },
 };
 
