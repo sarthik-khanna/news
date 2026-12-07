@@ -1,8 +1,23 @@
 import type { Article } from "./types";
 
 interface TakeOptions {
-  /** Only stories with a picture. */
+  /**
+   * Only stories with a picture. Our own stories are always kept: the photo is
+   * optional when publishing, and cards show a designed tile without one.
+   */
   image?: boolean;
+}
+
+export function isOwnStory(article: Article): boolean {
+  return article.origin === "newsroom";
+}
+
+/**
+ * Stories published from the admin dashboard first (newest first), then the
+ * feed stories in their order, so our own reporting leads its section.
+ */
+export function ownFirst(list: Article[]): Article[] {
+  return [...list.filter(isOwnStory), ...list.filter((a) => !isOwnStory(a))];
 }
 
 /**
@@ -14,7 +29,7 @@ export function take(list: Article[], count: number, used: Set<string>, options:
   for (const article of list) {
     if (out.length === count) break;
     if (used.has(article.id)) continue;
-    if (options.image && !article.image) continue;
+    if (options.image && !article.image && !isOwnStory(article)) continue;
     out.push(article);
     used.add(article.id);
   }

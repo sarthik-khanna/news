@@ -95,11 +95,9 @@ function safeDecode(value: string): string {
 const CATEGORY_HINTS: [Category, Set<string>][] = [
   ["sports", new Set(["sport", "sports", "cricket", "ipl", "football", "hockey", "kabaddi", "tennis", "khel"])],
   ["entertainment", new Set(["entertainment", "bollywood", "pollywood", "cinema", "movies", "movie", "music", "ott", "celebrities", "television", "tv", "web-series"])],
-  ["technology", new Set(["tech", "technology", "gadgets", "gadget", "science", "mobile", "smartphones"])],
-  ["business", new Set(["business", "economy", "markets", "market", "money", "finance", "auto", "stocks", "budget"])],
-  ["world", new Set(["world", "world-news", "international", "global", "abroad", "videsh"])],
-  ["politics", new Set(["politics", "political", "elections", "election", "vidhan-sabha", "lok-sabha"])],
-  ["punjab", new Set(["punjab", "chandigarh", "amritsar", "ludhiana", "jalandhar", "patiala", "mohali", "bathinda"])],
+  // Before technology: a /technology/gaming/ story is gaming.
+  ["digital-play", new Set(["gaming", "games", "game", "esports"])],
+  ["technology", new Set(["tech", "technology", "gadgets", "gadget", "mobile", "mobiles", "smartphones", "apps", "ai", "internet", "science"])],
 ];
 
 /**
@@ -116,7 +114,7 @@ export function inferCategory(link: string): Category {
   }
   const segments = path.split("/").filter(Boolean).slice(0, -1);
   const words = new Set(segments.flatMap((s) => [s, ...s.split(/[-_.]/)]));
-  return CATEGORY_HINTS.find(([, hints]) => [...words].some((w) => hints.has(w)))?.[0] ?? "india";
+  return CATEGORY_HINTS.find(([, hints]) => [...words].some((w) => hints.has(w)))?.[0] ?? "news";
 }
 
 type XmlValue = string | number | boolean | XmlNode | XmlValue[] | undefined | null;

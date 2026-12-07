@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CheckCircle2, ImagePlus } from "lucide-react";
-import { publishStory } from "@/app/[lang]/newsroom/actions";
+import { publishStory } from "@/app/admin/actions";
 import { NewsImage } from "@/components/news/client-bits";
+import { Input, Textarea } from "@/components/ui/input";
+import { BottomGradient, Label } from "@/components/ui/label";
 import { CATEGORIES, fill, LANGUAGE_NAMES, LOCALES, type Category, type Locale } from "@/lib/i18n";
 import { INITIAL_PUBLISH_STATE, type PublishState } from "@/lib/newsroom/form-state";
 import { LIMITS, MAX_IMAGE_BYTES, type PostField } from "@/lib/newsroom/schema";
@@ -12,7 +14,6 @@ import type { NewsroomStrings } from "@/lib/newsroom/strings";
 import { cn } from "@/lib/utils";
 
 interface PublishFormProps {
-  uiLang: Locale;
   strings: NewsroomStrings;
   categoryLabels: Record<Category, string>;
   siteName: string;
@@ -27,18 +28,18 @@ export function PublishForm(props: PublishFormProps) {
     <div>
       <div aria-live="polite" role="status">
         {state.status === "success" ? (
-          <div className="mb-8 flex flex-col gap-3 border-l-[6px] border-river bg-river/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-start gap-2.5 font-semibold text-ink">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-river" aria-hidden />
+          <div className="mb-6 flex flex-col gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-start gap-2.5 font-medium text-emerald-100">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" aria-hidden />
               {fill(strings.published, { title: state.title })}
             </p>
-            <Link href={state.href} className="shrink-0 bg-ink px-4 py-2 font-semibold text-white hover:bg-crimson">
+            <Link href={state.href} className="shrink-0 rounded-md bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-neutral-200">
               {strings.openStory}
             </Link>
           </div>
         ) : null}
         {state.status === "error" ? (
-          <p className="mb-8 border-l-[6px] border-crimson bg-crimson/10 px-5 py-4 font-semibold text-crimson-deep">{strings.errors[state.message]}</p>
+          <p className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-4 font-medium text-red-200">{strings.errors[state.message]}</p>
         ) : null}
       </div>
       <StoryForm
@@ -62,8 +63,11 @@ function isHttps(value: string): boolean {
   return /^https:\/\/\S+$/.test(value.trim());
 }
 
-function StoryForm({ uiLang, strings, categoryLabels, siteName, state, pending, onSubmit }: StoryFormProps) {
-  const [lang, setLang] = useState<Locale>(uiLang);
+const pill =
+  "block cursor-pointer rounded-lg border border-white/10 bg-zinc-900 px-4 py-2 text-sm font-medium text-neutral-300 transition hover:border-white/30 peer-checked:border-sky-400 peer-checked:bg-sky-500/15 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-sky-400";
+
+function StoryForm({ strings, categoryLabels, siteName, state, pending, onSubmit }: StoryFormProps) {
+  const [lang, setLang] = useState<Locale>("en");
   const [category, setCategory] = useState<Category | "">("");
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
@@ -94,31 +98,23 @@ function StoryForm({ uiLang, strings, categoryLabels, siteName, state, pending, 
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    // Submitting by hand keeps what the editor typed if the server sends the form back.
+    // Submitting by hand keeps what was typed if the server sends the form back.
     event.preventDefault();
     onSubmit(new FormData(event.currentTarget));
   };
 
   const describe = (id: PostField, hint?: boolean) => cn(hint && `${id}-hint`, invalid[id] && `${id}-error`) || undefined;
-  const inputClass = (id: PostField) =>
-    cn(
-      "w-full border-2 bg-white px-3.5 py-2.5 font-body text-[1.05rem] text-ink transition-colors placeholder:text-slate/70 focus:border-ink focus:outline-none",
-      invalid[id] ? "border-crimson" : "border-rule",
-    );
 
   return (
-    <div className="grid gap-10 lg:grid-cols-12">
-      <form onSubmit={submit} noValidate className="space-y-8 lg:col-span-7" aria-busy={pending}>
+    <div className="grid gap-8 lg:grid-cols-12">
+      <form onSubmit={submit} noValidate className="space-y-7 rounded-2xl border border-white/10 bg-neutral-900/60 p-5 sm:p-7 lg:col-span-7" aria-busy={pending}>
         <fieldset aria-describedby={describe("lang")}>
-          <legend className="headline text-lg">{strings.storyLanguage}</legend>
-          <div className="mt-3 inline-flex border-2 border-ink">
+          <legend className="text-sm font-medium text-white">{strings.storyLanguage}</legend>
+          <div className="mt-3 flex flex-wrap gap-2">
             {LOCALES.map((code) => (
-              <label key={code} className="relative cursor-pointer">
+              <label key={code} className="relative">
                 <input type="radio" name="lang" value={code} checked={lang === code} onChange={() => setLang(code)} className="peer sr-only" />
-                <span
-                  lang={code}
-                  className="block px-5 py-2 font-semibold text-ink transition-colors peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-crimson"
-                >
+                <span lang={code} className={pill}>
                   {LANGUAGE_NAMES[code].native}
                 </span>
               </label>
@@ -128,16 +124,12 @@ function StoryForm({ uiLang, strings, categoryLabels, siteName, state, pending, 
         </fieldset>
 
         <fieldset aria-describedby={describe("category")}>
-          <legend className="headline text-lg">{strings.section}</legend>
-          <p className="mt-1 text-sm text-slate">{strings.chooseSection}</p>
-          <div className={cn("mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4", invalid.category && "outline outline-2 outline-offset-4 outline-crimson")}>
+          <legend className="text-sm font-medium text-white">{strings.section}</legend>
+          <div className={cn("mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4", invalid.category && "rounded-lg ring-2 ring-red-500 ring-offset-4 ring-offset-neutral-900")}>
             {CATEGORIES.map((c) => (
-              <label key={c} className="relative cursor-pointer">
+              <label key={c} className="relative">
                 <input type="radio" name="category" value={c} checked={category === c} onChange={() => setCategory(c)} className="peer sr-only" />
-                <span className="flex items-center gap-2 border-2 border-rule px-3 py-2.5 font-semibold text-ink transition-colors hover:border-ink peer-checked:border-crimson peer-checked:bg-crimson peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
-                  <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-current opacity-70" />
-                  {categoryLabels[c]}
-                </span>
+                <span className={cn(pill, "text-center")}>{categoryLabels[c]}</span>
               </label>
             ))}
           </div>
@@ -145,7 +137,7 @@ function StoryForm({ uiLang, strings, categoryLabels, siteName, state, pending, 
         </fieldset>
 
         <Field id="title" label={strings.headline} count={`${title.length}/${LIMITS.title.max}`} strings={strings} invalid={invalid.title}>
-          <input
+          <Input
             id="title"
             name="title"
             value={title}
@@ -154,12 +146,12 @@ function StoryForm({ uiLang, strings, categoryLabels, siteName, state, pending, 
             lang={lang}
             aria-invalid={invalid.title}
             aria-describedby={describe("title")}
-            className={cn(inputClass("title"), "headline text-xl")}
+            className="h-11 text-base"
           />
         </Field>
 
         <Field id="summary" label={strings.summary} hint={strings.summaryHint} count={`${summary.length}/${LIMITS.summary.max}`} strings={strings} invalid={invalid.summary}>
-          <textarea
+          <Textarea
             id="summary"
             name="summary"
             rows={3}
@@ -169,12 +161,11 @@ function StoryForm({ uiLang, strings, categoryLabels, siteName, state, pending, 
             lang={lang}
             aria-invalid={invalid.summary}
             aria-describedby={describe("summary", true)}
-            className={inputClass("summary")}
           />
         </Field>
 
         <Field id="body" label={strings.body} hint={strings.bodyHint} strings={strings} invalid={invalid.body}>
-          <textarea
+          <Textarea
             id="body"
             name="body"
             rows={12}
@@ -182,32 +173,26 @@ function StoryForm({ uiLang, strings, categoryLabels, siteName, state, pending, 
             lang={lang}
             aria-invalid={invalid.body}
             aria-describedby={describe("body", true)}
-            className={cn(inputClass("body"), "leading-relaxed")}
           />
         </Field>
 
         <Field id="author" label={strings.author} strings={strings} invalid={invalid.author}>
-          <input
+          <Input
             id="author"
             name="author"
             maxLength={LIMITS.author.max}
             autoComplete="name"
             aria-invalid={invalid.author}
             aria-describedby={describe("author")}
-            className={cn(inputClass("author"), "sm:max-w-sm")}
+            wrapperClassName="sm:max-w-sm"
           />
         </Field>
 
         <div className="grid gap-6 sm:grid-cols-2">
           <Field id="imageFile" label={strings.photo} hint={strings.photoHint} strings={strings} invalid={invalid.imageFile}>
-            <label
-              className={cn(
-                "flex cursor-pointer items-center gap-3 border-2 border-dashed bg-white px-3.5 py-3 text-ink transition-colors focus-within:border-ink hover:border-ink",
-                invalid.imageFile ? "border-crimson" : "border-rule",
-              )}
-            >
-              <ImagePlus className="h-5 w-5 shrink-0 text-crimson" aria-hidden />
-              <input
+            <div className="flex items-center gap-2">
+              <ImagePlus className="h-5 w-5 shrink-0 text-sky-400" aria-hidden />
+              <Input
                 id="imageFile"
                 name="imageFile"
                 type="file"
@@ -215,12 +200,13 @@ function StoryForm({ uiLang, strings, categoryLabels, siteName, state, pending, 
                 onChange={(e) => choosePhoto(e.target)}
                 aria-invalid={invalid.imageFile}
                 aria-describedby={describe("imageFile", true)}
-                className="w-full text-sm file:mr-3 file:border-0 file:bg-ink file:px-3 file:py-1.5 file:font-semibold file:text-white"
+                wrapperClassName="w-full"
+                className="cursor-pointer py-1.5"
               />
-            </label>
+            </div>
           </Field>
           <Field id="imageUrl" label={strings.photoUrl} hint={strings.photoUrlHint} strings={strings} invalid={invalid.imageUrl}>
-            <input
+            <Input
               id="imageUrl"
               name="imageUrl"
               type="url"
@@ -231,35 +217,34 @@ function StoryForm({ uiLang, strings, categoryLabels, siteName, state, pending, 
               placeholder="https://"
               aria-invalid={invalid.imageUrl}
               aria-describedby={describe("imageUrl", true)}
-              className={inputClass("imageUrl")}
             />
           </Field>
         </div>
 
-        <div className="flex items-center gap-4 border-t-2 border-ink pt-6">
+        <div className="border-t border-white/10 pt-6">
           <button
             type="submit"
             disabled={pending}
-            className="bg-crimson px-7 py-3 text-lg font-semibold text-white transition-colors hover:bg-crimson-deep disabled:cursor-wait disabled:opacity-70"
+            className="group/btn relative block h-11 w-full rounded-md bg-gradient-to-br from-zinc-900 to-zinc-900 font-semibold text-white shadow-[0px_1px_0px_0px_#ffffff40_inset,0px_-1px_0px_0px_#ffffff40_inset] transition hover:from-zinc-800 disabled:cursor-wait disabled:opacity-70 sm:w-auto sm:px-10"
           >
             {pending ? strings.publishing : strings.publish}
+            <BottomGradient />
           </button>
         </div>
       </form>
 
       <aside className="lg:col-span-5" aria-label={strings.preview}>
-        <div className="lg:sticky lg:top-20">
-          <p className="headline text-lg">{strings.preview}</p>
-          <p className="text-sm text-slate">{strings.previewNote}</p>
-          <div className="mt-4 border-t-4 border-crimson bg-white p-4 shadow-[0_1px_0_var(--color-rule)]" lang={lang}>
-            <NewsImage key={previewSrc ?? "none"} src={previewSrc} alt="" source={siteName} className="aspect-[16/10] rounded-[3px]" />
-            <p className="mt-3 inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold text-crimson">
-              <span aria-hidden className="h-3 w-[3px] rounded-full bg-crimson" />
-              {category ? categoryLabels[category] : strings.chooseSection}
-            </p>
-            <p className={cn("headline mt-1 text-2xl leading-tight", !title && "text-slate/60")}>{title || strings.previewEmpty}</p>
-            {summary ? <p className="mt-2 line-clamp-3 font-body leading-relaxed text-ink/75">{summary}</p> : null}
-            <p className="mt-2 text-[0.8125rem] font-semibold text-ink">{siteName}</p>
+        <div className="lg:sticky lg:top-24">
+          <p className="text-sm font-medium text-white">{strings.preview}</p>
+          <p className="text-xs text-neutral-500">{strings.previewNote}</p>
+          <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-black p-3" lang={lang}>
+            <NewsImage key={previewSrc ?? "none"} src={previewSrc} alt="" source={siteName} className="aspect-[16/10] rounded-xl" />
+            <div className="p-2">
+              <p className="mt-3 text-xs font-semibold tracking-wide text-sky-400 uppercase">{category ? categoryLabels[category] : strings.chooseSection}</p>
+              <p className={cn("headline mt-1 text-2xl leading-tight text-zinc-100", !title && "text-zinc-600")}>{title || strings.previewEmpty}</p>
+              {summary ? <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-zinc-400">{summary}</p> : null}
+              <p className="mt-3 text-xs text-zinc-500">{siteName}</p>
+            </div>
           </div>
         </div>
       </aside>
@@ -279,16 +264,14 @@ interface FieldProps {
 
 function Field({ id, label, hint, count, invalid, strings, children }: FieldProps) {
   return (
-    <div>
-      <div className="mb-2 flex items-baseline justify-between gap-4">
-        <label htmlFor={id} className="headline text-lg">
-          {label}
-        </label>
-        {count ? <span className="text-sm tabular-nums text-slate">{count}</span> : null}
+    <div className="space-y-2">
+      <div className="flex items-baseline justify-between gap-4">
+        <Label htmlFor={id}>{label}</Label>
+        {count ? <span className="text-xs text-neutral-500 tabular-nums">{count}</span> : null}
       </div>
       {children}
       {hint ? (
-        <p id={`${id}-hint`} className="mt-1.5 text-sm text-slate">
+        <p id={`${id}-hint`} className="text-xs text-neutral-500">
           {hint}
         </p>
       ) : null}
@@ -300,7 +283,7 @@ function Field({ id, label, hint, count, invalid, strings, children }: FieldProp
 function FieldError({ id, show, strings }: { id: PostField; show?: true; strings: NewsroomStrings }) {
   if (!show) return null;
   return (
-    <p id={`${id}-error`} className="mt-1.5 text-sm font-semibold text-crimson">
+    <p id={`${id}-error`} className="text-sm font-medium text-red-400">
       {strings.errors[id]}
     </p>
   );

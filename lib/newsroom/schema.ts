@@ -94,7 +94,7 @@ export function detectImageType(bytes: Uint8Array): ImageType | null {
   return null;
 }
 
-/** A story as saved on disk. */
+/** A story as stored in the database. */
 export const storedPostSchema = z.object({
   id: z.string().regex(/^[0-9a-f]{10}$/),
   lang: z.enum(LOCALES),
@@ -112,8 +112,3 @@ export const storedPostSchema = z.object({
 });
 
 export type NewsroomPost = z.infer<typeof storedPostSchema>;
-
-export const storeFileSchema = z.object({
-  version: z.literal(1),
-  posts: z.array(storedPostSchema),
-});

@@ -1,6 +1,7 @@
 import { CATEGORIES, type Category, type Locale } from "./i18n";
 import { FEEDS, type FeedKey, type FeedSource } from "./feeds";
 import { mergeArticles, parseFeed } from "./parse";
+import { isDatabaseConfigured } from "./db";
 import { postToArticle } from "./newsroom/article";
 import { listPosts } from "./newsroom/store";
 import type { Article } from "./types";
@@ -32,7 +33,9 @@ async function fetchFeed(feed: FeedSource, lang: Locale, key: FeedKey): Promise<
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const xml = await res.text();
-    const items = parseFeed(xml, { lang, category: key === "top" ? null : key, source: feed.source, limit: feed.limit });
+    const parsed = parseFeed(xml, { lang, category: key === "top" ? null : key, source: feed.source, limit: feed.limit });
+    const { only } = feed;
+    const items = only ? parsed.filter((a) => only.test(`${a.title} ${a.summary} ${a.link}`)) : parsed;
     return { ok: true, items };
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -94,10 +97,20 @@ function remember(lang: Locale, articles: Article[]) {
 function getFeedSection(lang: Locale, key: FeedKey): Promise<Article[]> {
   return memo(`${lang}:${key}`, async () => {
     const results = await Promise.all(FEEDS[lang][key].map((feed) => fetchFeed(feed, lang, key)));
-    const articles = preferFresh(mergeArticles(results.map((r) => r.items), 80));
+    const articles = preferFresh(mergeArticles(results.map((r) => withPhotos(r.items)), 80));
     remember(lang, articles);
     return { articles, complete: results.every((r) => r.ok) };
   });
+}
+
+/** Only stories that came with the publisher's own photo, so every card shows a real picture. */
+export function withPhotos(articles: Article[]): Article[] {
+  return articles.filter((a) => a.image);
+}
+
+/** Our own stories, or none while no database is configured (the site then runs on the feeds alone). */
+function ownPosts() {
+  return isDatabaseConfigured() ? listPosts() : Promise.resolve([]);
 }
 
 /**
@@ -107,7 +120,7 @@ function getFeedSection(lang: Locale, key: FeedKey): Promise<Article[]> {
  */
 export async function getNewsroomArticles(lang: Locale): Promise<Article[]> {
   try {
-    const posts = await listPosts();
+    const posts = await ownPosts();
     return posts.filter((p) => p.lang === lang).map(postToArticle);
   } catch (error: unknown) {
     console.error("[newsroom] could not read stories", error);
@@ -168,7 +181,7 @@ export class FeedsUnavailableError extends Error {
  */
 export async function getArticle(lang: Locale, id: string): Promise<Article | null> {
   // Read the store directly: if it fails, throw so ISR keeps the last good page instead of caching a 404.
-  const post = (await listPosts()).find((p) => p.id === id && p.lang === lang);
+  const post = (await ownPosts()).find((p) => p.id === id && p.lang === lang);
   if (post) return postToArticle(post);
   const all = await getAllArticles(lang);
   const found = all.find((a) => a.id === id) ?? archive.get(lang)?.get(id) ?? null;

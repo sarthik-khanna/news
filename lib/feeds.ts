@@ -2,19 +2,15 @@ import type { Category, Locale } from "./i18n";
 
 export interface FeedSource {
   url: string;
-  /** Publisher name shown on stories. Google News items carry their own. */
+  /** Publisher name shown on stories. */
   source: string;
   /** Max items taken from this feed (some feeds return 200). */
   limit?: number;
+  /** Keep only stories whose headline, summary or link matches (for mixed feeds). */
+  only?: RegExp;
 }
 
 export type FeedKey = Category | "top";
-
-const gn = (lang: "en" | "hi" | "pa", query: string): FeedSource => ({
-  url: `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=${lang === "en" ? "en-IN" : lang}&gl=IN&ceid=IN:${lang}`,
-  source: "Google News",
-  limit: 25,
-});
 
 const HT = (path: string): FeedSource => ({
   url: `https://www.hindustantimes.com/feeds/rss/${path}/rssfeed.xml`,
@@ -31,51 +27,47 @@ const BBC = (path: string, source = "BBC News"): FeedSource => ({
   source,
   limit: 30,
 });
+const NDTV = (feed: string, source = "NDTV"): FeedSource => ({ url: `https://feeds.feedburner.com/${feed}`, source, limit: 30 });
 const ABP = (path: string): FeedSource => ({ url: `https://www.abplive.com/${path}/feed`, source: "ABP Live" });
-const AU = (path: string): FeedSource => ({ url: `https://www.amarujala.com/rss/${path}.xml`, source: "Amar Ujala", limit: 25 });
 const SANJHA = (path: string): FeedSource => ({ url: `https://punjabi.abplive.com/${path}/feed`, source: "ABP Sanjha" });
 
 /**
- * Public RSS feeds per language and section. Each section merges several
- * newsrooms; Google News search feeds fill thin Punjabi/Hindi sections.
+ * Gaming stories inside general tech feeds, in all three scripts. "game" alone
+ * would also catch "game-changer", so that phrase is excluded.
+ */
+export const GAMING =
+  /\b(?:gam(?:e|es|ing|er|ers)\b(?![- ]chang)|e-?sports?\b|playstation|ps5|xbox|nintendo|steam deck|gta\b|bgmi|free fire|pubg|valorant|minecraft|fortnite|call of duty)|गेम|ई-स्पोर्ट्स|ਗੇਮ|ਈ-ਸਪੋਰਟਸ/i;
+const gaming = (feed: FeedSource): FeedSource => ({ ...feed, only: GAMING });
+
+/**
+ * Public RSS feeds per language and section. Every source here ships a photo
+ * with each story; feeds without pictures (Google News search, Amar Ujala)
+ * were dropped so every card can show the publisher's own image.
  */
 export const FEEDS: Record<Locale, Record<FeedKey, FeedSource[]>> = {
   en: {
-    top: [
-      { url: "https://feeds.feedburner.com/ndtvnews-top-stories", source: "NDTV" },
-      { url: "https://timesofindia.indiatimes.com/rssfeedstopstories.cms", source: "The Times of India", limit: 25 },
-      HT("india-news"),
-    ],
-    punjab: [HT("cities/chandigarh-news"), IE("cities/chandigarh"), gn("en", "Punjab")],
-    india: [HT("india-news"), IE("india"), { url: "https://www.thehindu.com/news/national/feeder/default.rss", source: "The Hindu", limit: 30 }],
-    world: [BBC("news/world"), HT("world-news"), IE("world")],
-    politics: [IE("political-pulse"), gn("en", "India politics")],
-    sports: [HT("sports"), IE("sports")],
+    top: [NDTV("ndtvnews-top-stories"), HT("india-news"), IE("india")],
+    news: [HT("india-news"), IE("india"), HT("cities/chandigarh-news"), BBC("news/world"), NDTV("ndtvnews-top-stories")],
+    sports: [HT("sports"), IE("sports"), NDTV("ndtvsports-latest", "NDTV Sports")],
     entertainment: [HT("entertainment"), IE("entertainment")],
-    business: [IE("business"), HT("business"), BBC("news/business")],
-    technology: [IE("technology"), HT("technology"), BBC("news/technology")],
+    technology: [NDTV("gadgets360-latest", "Gadgets 360"), IE("technology"), HT("technology"), BBC("news/technology")],
+    "digital-play": [IE("technology/gaming"), gaming(NDTV("gadgets360-latest", "Gadgets 360")), gaming(HT("technology")), gaming(BBC("news/technology"))],
   },
   hi: {
-    top: [ABP("home"), AU("breaking-news"), BBC("hindi", "BBC Hindi")],
-    punjab: [ABP("states/punjab"), AU("punjab")],
-    india: [ABP("news/india"), AU("india-news"), BBC("hindi/india", "BBC Hindi")],
-    world: [ABP("news/world"), BBC("hindi/international", "BBC Hindi"), AU("world-news")],
-    politics: [ABP("news/politics"), ABP("elections"), gn("hi", "राजनीति")],
-    sports: [ABP("sports"), AU("sports-news")],
-    entertainment: [ABP("entertainment"), AU("entertainment")],
-    business: [ABP("business"), AU("business")],
-    technology: [ABP("technology"), AU("technology")],
+    top: [ABP("home"), NDTV("ndtvkhabar-latest", "NDTV India"), BBC("hindi", "BBC Hindi")],
+    news: [ABP("news/india"), NDTV("ndtvkhabar-latest", "NDTV India"), BBC("hindi", "BBC Hindi")],
+    sports: [ABP("sports")],
+    entertainment: [ABP("entertainment")],
+    technology: [ABP("technology")],
+    "digital-play": [gaming(ABP("technology")), gaming(NDTV("ndtvkhabar-latest", "NDTV India"))],
   },
   pa: {
     top: [SANJHA("news"), BBC("punjabi", "BBC Punjabi")],
-    punjab: [SANJHA("news/punjab"), gn("pa", "ਪੰਜਾਬ")],
-    india: [SANJHA("news/india"), BBC("punjabi/india", "BBC Punjabi")],
-    world: [SANJHA("news/world"), BBC("punjabi/international", "BBC Punjabi")],
-    politics: [SANJHA("news/politics"), gn("pa", "ਸਿਆਸਤ")],
-    sports: [SANJHA("sports"), gn("pa", "ਖੇਡਾਂ")],
-    entertainment: [SANJHA("entertainment"), gn("pa", "ਪੰਜਾਬੀ ਗਾਇਕ")],
-    business: [SANJHA("business"), gn("pa", "ਕਾਰੋਬਾਰ")],
-    technology: [SANJHA("technology"), gn("pa", "ਤਕਨੀਕ")],
+    news: [SANJHA("news/punjab"), SANJHA("news"), BBC("punjabi", "BBC Punjabi")],
+    sports: [SANJHA("sports")],
+    entertainment: [SANJHA("entertainment")],
+    technology: [SANJHA("technology")],
+    "digital-play": [gaming(SANJHA("technology")), gaming(SANJHA("news"))],
   },
 };
 
@@ -83,9 +75,7 @@ export const FEEDS: Record<Locale, Record<FeedKey, FeedSource[]>> = {
 export function publishersFor(lang: Locale): string[] {
   const names = new Set<string>();
   for (const list of Object.values(FEEDS[lang])) {
-    for (const feed of list) {
-      if (feed.source !== "Google News") names.add(feed.source);
-    }
+    for (const feed of list) names.add(feed.source);
   }
   return [...names];
 }

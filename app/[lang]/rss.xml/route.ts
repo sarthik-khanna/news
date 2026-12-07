@@ -1,5 +1,5 @@
 import { articlePath, siteUrl } from "@/lib/format";
-import { getDictionary, INTL_LOCALE, isLocale, LOCALES } from "@/lib/i18n";
+import { localePath, getDictionary, INTL_LOCALE, isLocale, LOCALES } from "@/lib/i18n";
 import { getAllArticles } from "@/lib/news";
 
 export const revalidate = 300;
@@ -25,7 +25,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/[lang]/r
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
 <title>${escapeXml(dict.site.name)}</title>
-<link>${base}/${lang}</link>
+<link>${base}${localePath(lang)}</link>
 <description>${escapeXml(dict.site.description)}</description>
 <language>${INTL_LOCALE[lang]}</language>
 <atom:link href="${base}/${lang}/rss.xml" rel="self" type="application/rss+xml"/>

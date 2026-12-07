@@ -9,10 +9,11 @@ export interface NewsroomStrings {
   notConfigured: string;
   signInTitle: string;
   signInNote: string;
+  email: string;
   password: string;
   signIn: string;
   signingIn: string;
-  wrongPassword: string;
+  wrongCredentials: string;
   tooManyAttempts: string;
   signOut: string;
   storyLanguage: string;
@@ -38,9 +39,12 @@ export interface NewsroomStrings {
   yourStories: string;
   noStories: string;
   delete: string;
-  deleteConfirm: string;
-  deskTitle: string;
-  deskNote: string;
+  deleteTitle: string;
+  /** Has a {title} placeholder for the story's headline. */
+  deleteDescription: string;
+  cancel: string;
+  deleting: string;
+  deleteFailed: string;
   errors: Record<PostField | "invalid" | "saveFailed" | "signedOut", string>;
 }
 
@@ -48,14 +52,14 @@ const en: NewsroomStrings = {
   navLink: "Publish news",
   title: "Newsroom",
   intro: "Write a story, choose its section and publish it. It goes straight to the front page and its section.",
-  notConfigured:
-    "Publishing is switched off on this server. Set EDITOR_PASSWORD (10+ characters) and SESSION_SECRET (32+ characters) in the environment and restart.",
-  signInTitle: "Editor sign-in",
-  signInNote: "Only editors with the newsroom password can publish.",
-  password: "Newsroom password",
-  signIn: "Sign in",
+  notConfigured: "Publishing is switched off on this server. Set DATABASE_URL and SESSION_SECRET (32+ characters) in .env.local, run pnpm db:setup and restart.",
+  signInTitle: "Sign in",
+  signInNote: "Welcome back! Please sign in to continue.",
+  email: "Email address",
+  password: "Password",
+  signIn: "Continue",
   signingIn: "Signing in…",
-  wrongPassword: "That password is not right. Check it and try again.",
+  wrongCredentials: "That email and password don't match. Check them and try again.",
   tooManyAttempts: "Too many attempts. Wait {minutes} minutes and try again.",
   signOut: "Sign out",
   storyLanguage: "Story language",
@@ -81,9 +85,11 @@ const en: NewsroomStrings = {
   yourStories: "Published from the newsroom",
   noStories: "Nothing published yet. Your first story will be listed here.",
   delete: "Delete",
-  deleteConfirm: "Delete “{title}”? It will be taken off the site and can’t be restored.",
-  deskTitle: "From our newsroom",
-  deskNote: "Reported and written by our own team",
+  deleteTitle: "Delete this story?",
+  deleteDescription: "“{title}” will be taken off the site straight away. This can’t be undone.",
+  cancel: "Cancel",
+  deleting: "Deleting…",
+  deleteFailed: "The story could not be deleted. Try again in a moment.",
   errors: {
     lang: "Choose the language this story is written in.",
     category: "Choose a section for this story.",
@@ -103,14 +109,14 @@ const hi: NewsroomStrings = {
   navLink: "ख़बर प्रकाशित करें",
   title: "न्यूज़रूम",
   intro: "ख़बर लिखें, उसका सेक्शन चुनें और प्रकाशित करें। ख़बर सीधे पहले पन्ने और अपने सेक्शन में दिखेगी।",
-  notConfigured:
-    "इस सर्वर पर प्रकाशन बंद है। एनवायरनमेंट में EDITOR_PASSWORD (10+ अक्षर) और SESSION_SECRET (32+ अक्षर) सेट करें और सर्वर दोबारा चलाएँ।",
-  signInTitle: "संपादक साइन-इन",
-  signInNote: "केवल न्यूज़रूम पासवर्ड वाले संपादक ख़बर प्रकाशित कर सकते हैं।",
-  password: "न्यूज़रूम पासवर्ड",
-  signIn: "साइन इन करें",
+  notConfigured: "इस सर्वर पर प्रकाशन बंद है। .env.local में DATABASE_URL और SESSION_SECRET (32+ अक्षर) सेट करें, pnpm db:setup चलाएँ और सर्वर दोबारा चलाएँ।",
+  signInTitle: "साइन इन",
+  signInNote: "फिर से स्वागत है! जारी रखने के लिए साइन इन करें।",
+  email: "ईमेल पता",
+  password: "पासवर्ड",
+  signIn: "जारी रखें",
   signingIn: "साइन इन हो रहा है…",
-  wrongPassword: "पासवर्ड सही नहीं है। जाँचकर दोबारा कोशिश करें।",
+  wrongCredentials: "ईमेल और पासवर्ड मेल नहीं खाते। जाँचकर दोबारा कोशिश करें।",
   tooManyAttempts: "बहुत ज़्यादा कोशिशें हो गईं। {minutes} मिनट बाद दोबारा कोशिश करें।",
   signOut: "साइन आउट",
   storyLanguage: "ख़बर की भाषा",
@@ -136,9 +142,11 @@ const hi: NewsroomStrings = {
   yourStories: "न्यूज़रूम से प्रकाशित",
   noStories: "अभी कुछ प्रकाशित नहीं हुआ। आपकी पहली ख़बर यहाँ दिखेगी।",
   delete: "हटाएँ",
-  deleteConfirm: "“{title}” हटाएँ? यह साइट से हट जाएगी और वापस नहीं आएगी।",
-  deskTitle: "हमारे न्यूज़रूम से",
-  deskNote: "हमारी अपनी टीम की रिपोर्ट",
+  deleteTitle: "यह ख़बर हटाएँ?",
+  deleteDescription: "“{title}” तुरंत साइट से हट जाएगी। इसे वापस नहीं लाया जा सकता।",
+  cancel: "रद्द करें",
+  deleting: "हटाई जा रही है…",
+  deleteFailed: "ख़बर हटाई नहीं जा सकी। थोड़ी देर बाद दोबारा कोशिश करें।",
   errors: {
     lang: "चुनें कि ख़बर किस भाषा में लिखी है।",
     category: "इस ख़बर के लिए सेक्शन चुनें।",
@@ -158,14 +166,14 @@ const pa: NewsroomStrings = {
   navLink: "ਖ਼ਬਰ ਪ੍ਰਕਾਸ਼ਿਤ ਕਰੋ",
   title: "ਨਿਊਜ਼ਰੂਮ",
   intro: "ਖ਼ਬਰ ਲਿਖੋ, ਉਸਦਾ ਸੈਕਸ਼ਨ ਚੁਣੋ ਅਤੇ ਪ੍ਰਕਾਸ਼ਿਤ ਕਰੋ। ਖ਼ਬਰ ਸਿੱਧੀ ਪਹਿਲੇ ਪੰਨੇ ਅਤੇ ਆਪਣੇ ਸੈਕਸ਼ਨ ਵਿੱਚ ਦਿਖੇਗੀ।",
-  notConfigured:
-    "ਇਸ ਸਰਵਰ 'ਤੇ ਪ੍ਰਕਾਸ਼ਨ ਬੰਦ ਹੈ। ਐਨਵਾਇਰਨਮੈਂਟ ਵਿੱਚ EDITOR_PASSWORD (10+ ਅੱਖਰ) ਅਤੇ SESSION_SECRET (32+ ਅੱਖਰ) ਸੈੱਟ ਕਰੋ ਅਤੇ ਸਰਵਰ ਮੁੜ ਚਲਾਓ।",
-  signInTitle: "ਸੰਪਾਦਕ ਸਾਈਨ-ਇਨ",
-  signInNote: "ਸਿਰਫ਼ ਨਿਊਜ਼ਰੂਮ ਪਾਸਵਰਡ ਵਾਲੇ ਸੰਪਾਦਕ ਖ਼ਬਰ ਪ੍ਰਕਾਸ਼ਿਤ ਕਰ ਸਕਦੇ ਹਨ।",
-  password: "ਨਿਊਜ਼ਰੂਮ ਪਾਸਵਰਡ",
-  signIn: "ਸਾਈਨ ਇਨ ਕਰੋ",
+  notConfigured: "ਇਸ ਸਰਵਰ 'ਤੇ ਪ੍ਰਕਾਸ਼ਨ ਬੰਦ ਹੈ। .env.local ਵਿੱਚ DATABASE_URL ਅਤੇ SESSION_SECRET (32+ ਅੱਖਰ) ਸੈੱਟ ਕਰੋ, pnpm db:setup ਚਲਾਓ ਅਤੇ ਸਰਵਰ ਮੁੜ ਚਲਾਓ।",
+  signInTitle: "ਸਾਈਨ ਇਨ",
+  signInNote: "ਜੀ ਆਇਆਂ ਨੂੰ! ਜਾਰੀ ਰੱਖਣ ਲਈ ਸਾਈਨ ਇਨ ਕਰੋ।",
+  email: "ਈਮੇਲ ਪਤਾ",
+  password: "ਪਾਸਵਰਡ",
+  signIn: "ਜਾਰੀ ਰੱਖੋ",
   signingIn: "ਸਾਈਨ ਇਨ ਹੋ ਰਿਹਾ ਹੈ…",
-  wrongPassword: "ਪਾਸਵਰਡ ਸਹੀ ਨਹੀਂ ਹੈ। ਜਾਂਚ ਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+  wrongCredentials: "ਈਮੇਲ ਅਤੇ ਪਾਸਵਰਡ ਮੇਲ ਨਹੀਂ ਖਾਂਦੇ। ਜਾਂਚ ਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   tooManyAttempts: "ਬਹੁਤ ਜ਼ਿਆਦਾ ਕੋਸ਼ਿਸ਼ਾਂ ਹੋ ਗਈਆਂ। {minutes} ਮਿੰਟ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   signOut: "ਸਾਈਨ ਆਊਟ",
   storyLanguage: "ਖ਼ਬਰ ਦੀ ਭਾਸ਼ਾ",
@@ -191,9 +199,11 @@ const pa: NewsroomStrings = {
   yourStories: "ਨਿਊਜ਼ਰੂਮ ਤੋਂ ਪ੍ਰਕਾਸ਼ਿਤ",
   noStories: "ਹਾਲੇ ਕੁਝ ਪ੍ਰਕਾਸ਼ਿਤ ਨਹੀਂ ਹੋਇਆ। ਤੁਹਾਡੀ ਪਹਿਲੀ ਖ਼ਬਰ ਇੱਥੇ ਦਿਖੇਗੀ।",
   delete: "ਹਟਾਓ",
-  deleteConfirm: "“{title}” ਹਟਾਉਣੀ ਹੈ? ਇਹ ਸਾਈਟ ਤੋਂ ਹਟ ਜਾਵੇਗੀ ਅਤੇ ਵਾਪਸ ਨਹੀਂ ਆਵੇਗੀ।",
-  deskTitle: "ਸਾਡੇ ਨਿਊਜ਼ਰੂਮ ਤੋਂ",
-  deskNote: "ਸਾਡੀ ਆਪਣੀ ਟੀਮ ਦੀ ਰਿਪੋਰਟ",
+  deleteTitle: "ਇਹ ਖ਼ਬਰ ਹਟਾਉਣੀ ਹੈ?",
+  deleteDescription: "“{title}” ਤੁਰੰਤ ਸਾਈਟ ਤੋਂ ਹਟ ਜਾਵੇਗੀ। ਇਸਨੂੰ ਵਾਪਸ ਨਹੀਂ ਲਿਆਂਦਾ ਜਾ ਸਕਦਾ।",
+  cancel: "ਰੱਦ ਕਰੋ",
+  deleting: "ਹਟਾਈ ਜਾ ਰਹੀ ਹੈ…",
+  deleteFailed: "ਖ਼ਬਰ ਹਟਾਈ ਨਹੀਂ ਜਾ ਸਕੀ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   errors: {
     lang: "ਚੁਣੋ ਕਿ ਖ਼ਬਰ ਕਿਸ ਭਾਸ਼ਾ ਵਿੱਚ ਲਿਖੀ ਹੈ।",
     category: "ਇਸ ਖ਼ਬਰ ਲਈ ਸੈਕਸ਼ਨ ਚੁਣੋ।",

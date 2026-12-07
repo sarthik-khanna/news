@@ -2,20 +2,31 @@ export const LOCALES = ["en", "hi", "pa"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";
 
-export const CATEGORIES = [
-  "punjab",
-  "india",
-  "world",
-  "politics",
-  "sports",
-  "entertainment",
-  "business",
-  "technology",
-] as const;
+/** Site sections. "technology" is phones, gadgets, AI and apps; "digital-play" is gaming and esports. */
+export const CATEGORIES = ["news", "sports", "entertainment", "technology", "digital-play"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export function isLocale(value: string): value is Locale {
   return (LOCALES as readonly string[]).includes(value);
+}
+
+/**
+ * Public URL path for a page in one language. English, the default, has no
+ * prefix ("/", "/sports"); the others do ("/hi", "/hi/sports"). proxy.ts
+ * rewrites unprefixed paths to the /en routes behind the scenes.
+ */
+export function localePath(lang: Locale, path = ""): string {
+  const rest = path === "/" ? "" : path;
+  return lang === DEFAULT_LOCALE ? rest || "/" : `/${lang}${rest}`;
+}
+
+/** Split a URL path into its language and the rest: "/hi/sports" → hi + "/sports", "/sports" → en + "/sports". */
+export function splitLocalePath(pathname: string): { lang: Locale; rest: string } {
+  const parts = pathname.split("/").filter(Boolean);
+  const [first = ""] = parts;
+  const lang = isLocale(first) ? first : DEFAULT_LOCALE;
+  const restParts = isLocale(first) ? parts.slice(1) : parts;
+  return { lang, rest: restParts.length ? `/${restParts.join("/")}` : "" };
 }
 
 export function isCategory(value: string): value is Category {
@@ -60,9 +71,6 @@ export interface Dictionary {
     searchPrompt: string;
     readFull: string;
     summaryNote: string;
-    share: string;
-    copyLink: string;
-    copied: string;
     related: string;
     moreFrom: string;
     source: string;
@@ -97,17 +105,14 @@ const en: Dictionary = {
     name: "Panj Darya",
     tagline: "News from the land of five rivers",
     description:
-      "Live news from Punjab, India and the world in English, Hindi and Punjabi — politics, sports, business, entertainment and technology, updated through the day.",
+      "Live news from Punjab, India and the world in English, Hindi and Punjabi — news, sports, entertainment, technology and digital play, updated through the day.",
   },
   categories: {
-    punjab: { label: "Punjab", description: "Latest news from Punjab and Chandigarh: politics, farming, crime, weather and civic life." },
-    india: { label: "India", description: "National news from across India, updated through the day." },
-    world: { label: "World", description: "International news, diplomacy and global affairs." },
-    politics: { label: "Politics", description: "Elections, parliament, parties and policy from Punjab and India." },
+    news: { label: "News", description: "Top news from Punjab, India and the world: politics, cities, courts, weather and civic life." },
     sports: { label: "Sports", description: "Cricket, hockey, kabaddi, football and more — scores and stories." },
     entertainment: { label: "Entertainment", description: "Punjabi and Hindi cinema, music, OTT and celebrity news." },
-    business: { label: "Business", description: "Markets, economy, agriculture prices and company news." },
-    technology: { label: "Technology", description: "Phones, AI, the internet and science news." },
+    technology: { label: "Technology", description: "Phones, gadgets, AI, apps and the business of tech." },
+    "digital-play": { label: "Digital Play", description: "Gaming, esports and new game releases — what's new in play." },
   },
   ui: {
     home: "Home",
@@ -121,7 +126,7 @@ const en: Dictionary = {
     trending: "Trending now",
     trendingNote: "Stories covered by the most newsrooms right now",
     latest: "Latest news",
-    seeAll: "All {category} news",
+    seeAll: "See all {category}",
     search: "Search",
     searchPlaceholder: "Search news, places, people",
     searchTitle: "Search the news",
@@ -131,9 +136,6 @@ const en: Dictionary = {
     searchPrompt: "Type a name, place or topic to search today’s stories in every section.",
     readFull: "Read the full report on {source}",
     summaryNote: "You are reading the publisher’s summary. The complete report, with photos and video, is on {source}.",
-    share: "Share",
-    copyLink: "Copy link",
-    copied: "Link copied",
     related: "Related stories",
     moreFrom: "More in {category}",
     source: "Source",
@@ -169,17 +171,14 @@ const hi: Dictionary = {
     name: "पंज दरिया",
     tagline: "पाँच दरियाओं की धरती से खबरें",
     description:
-      "पंजाब, देश और दुनिया की ताज़ा खबरें हिन्दी, पंजाबी और अंग्रेज़ी में — राजनीति, खेल, कारोबार, मनोरंजन और टेक, दिन भर अपडेट।",
+      "पंजाब, देश और दुनिया की ताज़ा खबरें हिन्दी, पंजाबी और अंग्रेज़ी में — खबरें, खेल, मनोरंजन, टेक्नोलॉजी और डिजिटल प्ले, दिन भर अपडेट।",
   },
   categories: {
-    punjab: { label: "पंजाब", description: "पंजाब और चंडीगढ़ की ताज़ा खबरें: राजनीति, खेती, अपराध, मौसम।" },
-    india: { label: "देश", description: "देश भर की बड़ी खबरें, दिन भर अपडेट।" },
-    world: { label: "दुनिया", description: "अंतरराष्ट्रीय खबरें और वैश्विक घटनाक्रम।" },
-    politics: { label: "राजनीति", description: "चुनाव, संसद, दल और नीतियाँ।" },
+    news: { label: "खबरें", description: "पंजाब, देश और दुनिया की बड़ी खबरें: राजनीति, शहर, अदालत, मौसम।" },
     sports: { label: "खेल", description: "क्रिकेट, हॉकी, कबड्डी, फुटबॉल और बहुत कुछ।" },
     entertainment: { label: "मनोरंजन", description: "बॉलीवुड, पॉलीवुड, संगीत, ओटीटी और सितारों की खबरें।" },
-    business: { label: "कारोबार", description: "बाज़ार, अर्थव्यवस्था, मंडी भाव और कंपनियों की खबरें।" },
-    technology: { label: "टेक", description: "फ़ोन, एआई, इंटरनेट और विज्ञान की खबरें।" },
+    technology: { label: "टेक्नोलॉजी", description: "फोन, गैजेट, एआई, ऐप्स और टेक कारोबार की खबरें।" },
+    "digital-play": { label: "डिजिटल प्ले", description: "गेमिंग, ई-स्पोर्ट्स और नए गेम्स की खबरें।" },
   },
   ui: {
     home: "होम",
@@ -193,7 +192,7 @@ const hi: Dictionary = {
     trending: "ट्रेंडिंग",
     trendingNote: "जिन खबरों को अभी सबसे ज़्यादा न्यूज़रूम कवर कर रहे हैं",
     latest: "ताज़ा खबरें",
-    seeAll: "{category} की सभी खबरें",
+    seeAll: "{category}: सभी देखें",
     search: "खोजें",
     searchPlaceholder: "खबरें, जगहें, लोग खोजें",
     searchTitle: "खबरें खोजें",
@@ -203,9 +202,6 @@ const hi: Dictionary = {
     searchPrompt: "आज की खबरों में खोजने के लिए कोई नाम, जगह या विषय लिखें।",
     readFull: "{source} पर पूरी खबर पढ़ें",
     summaryNote: "आप प्रकाशक का सार पढ़ रहे हैं। तस्वीरों और वीडियो के साथ पूरी खबर {source} पर है।",
-    share: "शेयर करें",
-    copyLink: "लिंक कॉपी करें",
-    copied: "लिंक कॉपी हो गया",
     related: "संबंधित खबरें",
     moreFrom: "{category} की और खबरें",
     source: "स्रोत",
@@ -241,17 +237,14 @@ const pa: Dictionary = {
     name: "ਪੰਜ ਦਰਿਆ",
     tagline: "ਪੰਜ ਦਰਿਆਵਾਂ ਦੀ ਧਰਤੀ ਤੋਂ ਖ਼ਬਰਾਂ",
     description:
-      "ਪੰਜਾਬ, ਦੇਸ਼ ਅਤੇ ਦੁਨੀਆ ਦੀਆਂ ਤਾਜ਼ਾ ਖ਼ਬਰਾਂ ਪੰਜਾਬੀ, ਹਿੰਦੀ ਅਤੇ ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ — ਸਿਆਸਤ, ਖੇਡਾਂ, ਕਾਰੋਬਾਰ, ਮਨੋਰੰਜਨ ਅਤੇ ਤਕਨੀਕ, ਸਾਰਾ ਦਿਨ ਅੱਪਡੇਟ।",
+      "ਪੰਜਾਬ, ਦੇਸ਼ ਅਤੇ ਦੁਨੀਆ ਦੀਆਂ ਤਾਜ਼ਾ ਖ਼ਬਰਾਂ ਪੰਜਾਬੀ, ਹਿੰਦੀ ਅਤੇ ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ — ਖ਼ਬਰਾਂ, ਖੇਡਾਂ, ਮਨੋਰੰਜਨ, ਤਕਨਾਲੋਜੀ ਅਤੇ ਡਿਜੀਟਲ ਪਲੇ, ਸਾਰਾ ਦਿਨ ਅੱਪਡੇਟ।",
   },
   categories: {
-    punjab: { label: "ਪੰਜਾਬ", description: "ਪੰਜਾਬ ਅਤੇ ਚੰਡੀਗੜ੍ਹ ਦੀਆਂ ਤਾਜ਼ਾ ਖ਼ਬਰਾਂ: ਸਿਆਸਤ, ਖੇਤੀ, ਜੁਰਮ, ਮੌਸਮ।" },
-    india: { label: "ਦੇਸ਼", description: "ਦੇਸ਼ ਭਰ ਦੀਆਂ ਵੱਡੀਆਂ ਖ਼ਬਰਾਂ, ਸਾਰਾ ਦਿਨ ਅੱਪਡੇਟ।" },
-    world: { label: "ਦੁਨੀਆ", description: "ਕੌਮਾਂਤਰੀ ਖ਼ਬਰਾਂ ਅਤੇ ਵਿਸ਼ਵ ਘਟਨਾਕ੍ਰਮ।" },
-    politics: { label: "ਸਿਆਸਤ", description: "ਚੋਣਾਂ, ਵਿਧਾਨ ਸਭਾ, ਪਾਰਟੀਆਂ ਅਤੇ ਨੀਤੀਆਂ।" },
+    news: { label: "ਖ਼ਬਰਾਂ", description: "ਪੰਜਾਬ, ਦੇਸ਼ ਅਤੇ ਦੁਨੀਆ ਦੀਆਂ ਵੱਡੀਆਂ ਖ਼ਬਰਾਂ: ਸਿਆਸਤ, ਸ਼ਹਿਰ, ਅਦਾਲਤ, ਮੌਸਮ।" },
     sports: { label: "ਖੇਡਾਂ", description: "ਕ੍ਰਿਕਟ, ਹਾਕੀ, ਕਬੱਡੀ, ਫੁੱਟਬਾਲ ਅਤੇ ਹੋਰ।" },
     entertainment: { label: "ਮਨੋਰੰਜਨ", description: "ਪਾਲੀਵੁੱਡ, ਬਾਲੀਵੁੱਡ, ਸੰਗੀਤ ਅਤੇ ਸਿਤਾਰਿਆਂ ਦੀਆਂ ਖ਼ਬਰਾਂ।" },
-    business: { label: "ਕਾਰੋਬਾਰ", description: "ਬਾਜ਼ਾਰ, ਅਰਥਚਾਰਾ, ਮੰਡੀ ਭਾਅ ਅਤੇ ਕੰਪਨੀਆਂ।" },
-    technology: { label: "ਤਕਨੀਕ", description: "ਫ਼ੋਨ, ਏਆਈ, ਇੰਟਰਨੈੱਟ ਅਤੇ ਵਿਗਿਆਨ।" },
+    technology: { label: "ਤਕਨਾਲੋਜੀ", description: "ਫ਼ੋਨ, ਗੈਜੇਟ, ਏਆਈ, ਐਪਸ ਅਤੇ ਟੈੱਕ ਕਾਰੋਬਾਰ ਦੀਆਂ ਖ਼ਬਰਾਂ।" },
+    "digital-play": { label: "ਡਿਜੀਟਲ ਪਲੇ", description: "ਗੇਮਿੰਗ, ਈ-ਸਪੋਰਟਸ ਅਤੇ ਨਵੀਆਂ ਗੇਮਾਂ ਦੀਆਂ ਖ਼ਬਰਾਂ।" },
   },
   ui: {
     home: "ਮੁੱਖ ਪੰਨਾ",
@@ -265,7 +258,7 @@ const pa: Dictionary = {
     trending: "ਚਰਚਾ ਵਿੱਚ",
     trendingNote: "ਜਿਨ੍ਹਾਂ ਖ਼ਬਰਾਂ ਨੂੰ ਇਸ ਵੇਲੇ ਸਭ ਤੋਂ ਵੱਧ ਨਿਊਜ਼ਰੂਮ ਕਵਰ ਕਰ ਰਹੇ ਹਨ",
     latest: "ਤਾਜ਼ਾ ਖ਼ਬਰਾਂ",
-    seeAll: "{category} ਦੀਆਂ ਸਾਰੀਆਂ ਖ਼ਬਰਾਂ",
+    seeAll: "{category}: ਸਭ ਵੇਖੋ",
     search: "ਖੋਜੋ",
     searchPlaceholder: "ਖ਼ਬਰਾਂ, ਥਾਵਾਂ, ਲੋਕ ਖੋਜੋ",
     searchTitle: "ਖ਼ਬਰਾਂ ਖੋਜੋ",
@@ -275,9 +268,6 @@ const pa: Dictionary = {
     searchPrompt: "ਅੱਜ ਦੀਆਂ ਖ਼ਬਰਾਂ ਵਿੱਚ ਖੋਜਣ ਲਈ ਕੋਈ ਨਾਂ, ਥਾਂ ਜਾਂ ਵਿਸ਼ਾ ਲਿਖੋ।",
     readFull: "{source} 'ਤੇ ਪੂਰੀ ਖ਼ਬਰ ਪੜ੍ਹੋ",
     summaryNote: "ਤੁਸੀਂ ਪ੍ਰਕਾਸ਼ਕ ਦਾ ਸਾਰ ਪੜ੍ਹ ਰਹੇ ਹੋ। ਤਸਵੀਰਾਂ ਅਤੇ ਵੀਡੀਓ ਸਮੇਤ ਪੂਰੀ ਖ਼ਬਰ {source} 'ਤੇ ਹੈ।",
-    share: "ਸਾਂਝਾ ਕਰੋ",
-    copyLink: "ਲਿੰਕ ਕਾਪੀ ਕਰੋ",
-    copied: "ਲਿੰਕ ਕਾਪੀ ਹੋ ਗਿਆ",
     related: "ਸਬੰਧਤ ਖ਼ਬਰਾਂ",
     moreFrom: "{category} ਦੀਆਂ ਹੋਰ ਖ਼ਬਰਾਂ",
     source: "ਸਰੋਤ",

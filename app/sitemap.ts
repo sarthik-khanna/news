@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { articlePath, siteUrl } from "@/lib/format";
-import { CATEGORIES, INTL_LOCALE, LOCALES } from "@/lib/i18n";
+import { localePath, CATEGORIES, INTL_LOCALE, LOCALES } from "@/lib/i18n";
 import { getAllArticles } from "@/lib/news";
 import { absoluteImage } from "@/lib/newsroom/article";
 
@@ -18,14 +18,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const sections: MetadataRoute.Sitemap = LOCALES.flatMap((lang) => [
     {
-      url: `${base}/${lang}`,
+      url: `${base}${localePath(lang)}`,
       lastModified: now,
       changeFrequency: "always",
       priority: 1,
       alternates: { languages: languages("") },
     },
     ...CATEGORIES.map((c) => ({
-      url: `${base}/${lang}/${c}`,
+      url: `${base}${localePath(lang, `/${c}`)}`,
       lastModified: now,
       changeFrequency: "hourly" as const,
       priority: 0.8,

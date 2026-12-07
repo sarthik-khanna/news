@@ -6,11 +6,14 @@ import { Header } from "@/components/site/header";
 import { Ticker } from "@/components/site/ticker";
 import { fontVariables } from "@/lib/fonts";
 import { siteUrl } from "@/lib/format";
-import { getDictionary, INTL_LOCALE, isLocale, LOCALES } from "@/lib/i18n";
+import { localePath, getDictionary, INTL_LOCALE, isLocale, LOCALES } from "@/lib/i18n";
 import { getBreaking } from "@/lib/news";
 
 export const revalidate = 300;
-export const dynamicParams = false;
+// No `dynamicParams = false` here: child segments inherit it, and it would turn
+// every story page (/news/[slug], never known at build time) into a 404.
+// Unknown languages are still refused: the proxy only lets en/hi/pa through,
+// and this layout calls notFound() for anything else.
 
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
@@ -32,8 +35,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
     description: dict.site.description,
     applicationName: dict.site.name,
     alternates: {
-      canonical: `/${lang}`,
-      languages: Object.fromEntries(LOCALES.map((l) => [INTL_LOCALE[l], `/${l}`])),
+      canonical: localePath(lang),
+      languages: Object.fromEntries(LOCALES.map((l) => [INTL_LOCALE[l], localePath(l)])),
       types: { "application/rss+xml": `/${lang}/rss.xml` },
     },
     openGraph: {

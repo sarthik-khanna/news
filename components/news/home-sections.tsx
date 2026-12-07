@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { fill, type Category, type Dictionary, type Locale } from "@/lib/i18n";
+import { localePath, fill, type Category, type Dictionary, type Locale } from "@/lib/i18n";
 import { articlePath } from "@/lib/format";
 import type { Article } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { FocusCards } from "@/components/ui/focus-cards";
+import { HoverEffect } from "@/components/ui/card-hover-effect";
 import { NewsImage, TimeAgo } from "./client-bits";
+import { NewsBento } from "./news-bento";
 import { Kicker, Meta, SectionHead } from "./primitives";
-import { StoryRow, StoryText, StoryTile } from "./stories";
+import { StoryText } from "./stories";
 
 interface SectionProps {
   lang: Locale;
@@ -16,7 +19,7 @@ interface SectionProps {
 const container = "mx-auto max-w-[84rem] px-4 sm:px-6";
 
 function sectionLink(lang: Locale, dict: Dictionary, category: Category) {
-  return { href: `/${lang}/${category}`, linkLabel: fill(dict.ui.seeAll, { category: dict.categories[category].label }) };
+  return { href: localePath(lang, `/${category}`), linkLabel: fill(dict.ui.seeAll, { category: dict.categories[category].label }) };
 }
 
 /**
@@ -98,102 +101,6 @@ export function TrendingBand({ lang, dict, articles }: SectionProps) {
   );
 }
 
-/** Punjab gets the home edition's dark full-bleed band. */
-export function PunjabDesk({ lang, dict, articles }: SectionProps) {
-  const [lead, ...rest] = articles;
-  if (!lead) return null;
-  const rows = rest.slice(0, 3);
-  const wire = rest.slice(3, 9);
-  return (
-    <section aria-labelledby="punjab-title" className="mt-16 bg-ink py-12 text-white">
-      <div className={container}>
-        <SectionHead id="punjab-title" title={dict.categories.punjab.label} note={dict.categories.punjab.description} tone="dark" {...sectionLink(lang, dict, "punjab")} />
-        <div className="grid gap-10 lg:grid-cols-12">
-          <StoryTile article={lead} lang={lang} dict={dict} tone="dark" aspect="aspect-[4/3]" titleClass="text-2xl md:text-[2rem]" withSummary className="lg:col-span-5" />
-          <div className="flex flex-col gap-6 lg:col-span-4 lg:border-l lg:border-white/15 lg:pl-8">
-            {rows.map((a) => (
-              <article key={a.id} className="group relative grid grid-cols-[1fr_6.5rem] gap-4">
-                <div>
-                  <h3 className="headline text-lg leading-snug">
-                    <Link href={articlePath(lang, a.slug)} className="story-link after:absolute after:inset-0 after:content-[''] hover:text-mustard">
-                      {a.title}
-                    </Link>
-                  </h3>
-                  <Meta source={a.source} tone="dark" className="mt-1.5">
-                    <TimeAgo iso={a.publishedAt} lang={lang} />
-                  </Meta>
-                </div>
-                <NewsImage src={a.image} alt="" source={a.source} className="aspect-square rounded-[3px]" />
-              </article>
-            ))}
-          </div>
-          <ul className="divide-y divide-white/15 lg:col-span-3 lg:border-l lg:border-white/15 lg:pl-8">
-            {wire.map((a) => (
-              <li key={a.id} className="relative py-3 first:pt-0">
-                <TimeAgo iso={a.publishedAt} lang={lang} className="text-xs font-semibold text-mustard" />
-                <h3 className="headline mt-1 text-base leading-snug">
-                  <Link href={articlePath(lang, a.slug)} className="story-link after:absolute after:inset-0 after:content-[''] hover:text-mustard">
-                    {a.title}
-                  </Link>
-                </h3>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** India: big tile + thumb list; Politics: a text column beside it. */
-export function IndiaAndPolitics({ lang, dict, india, politics }: { lang: Locale; dict: Dictionary; india: Article[]; politics: Article[] }) {
-  const [lead, ...list] = india;
-  return (
-    <div className={cn(container, "mt-16 grid gap-12 lg:grid-cols-12")}>
-      {lead ? (
-        <section aria-labelledby="india-title" className="lg:col-span-8">
-          <SectionHead id="india-title" title={dict.categories.india.label} {...sectionLink(lang, dict, "india")} />
-          <div className="grid gap-8 md:grid-cols-[1.15fr_1fr]">
-            <StoryTile article={lead} lang={lang} dict={dict} titleClass="text-2xl" withSummary />
-            <div className="flex flex-col gap-5">
-              {list.slice(0, 4).map((a) => (
-                <StoryRow key={a.id} article={a} lang={lang} dict={dict} />
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
-      {politics.length ? (
-        <section aria-labelledby="politics-title" className="lg:col-span-4">
-          <SectionHead id="politics-title" title={dict.categories.politics.label} {...sectionLink(lang, dict, "politics")} />
-          <div className="divide-y divide-rule">
-            {politics.slice(0, 5).map((a, i) => (
-              <StoryText key={a.id} article={a} lang={lang} dict={dict} size={i === 0 ? "lg" : "md"} withSummary={i === 0} className="py-4 first:pt-0" />
-            ))}
-          </div>
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
-/** World as a horizontal rail — swipe on phones, scroll on desktop. */
-export function WorldRail({ lang, dict, articles }: SectionProps) {
-  if (!articles.length) return null;
-  return (
-    <section aria-labelledby="world-title" className={cn(container, "mt-16")}>
-      <SectionHead id="world-title" title={dict.categories.world.label} {...sectionLink(lang, dict, "world")} />
-      <ul className="scrollbar-none -mx-4 flex snap-x snap-mandatory gap-6 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-        {articles.slice(0, 8).map((a) => (
-          <li key={a.id} className="w-[78%] shrink-0 snap-start sm:w-[19rem]">
-            <StoryTile article={a} lang={lang} dict={dict} aspect="aspect-[3/2]" titleClass="text-lg" />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /** Sports: one wide action picture with overlaid headline, results-style list beside it. */
 export function SportsBlock({ lang, dict, articles }: SectionProps) {
   const [lead, ...rest] = articles;
@@ -237,56 +144,100 @@ export function SportsBlock({ lang, dict, articles }: SectionProps) {
   );
 }
 
-/** Entertainment as a row of film-poster crops. */
-export function PosterRow({ lang, dict, articles }: SectionProps) {
+/** News: the day's main reporting on an Aceternity bento grid. */
+export function NewsSection({ lang, dict, articles }: SectionProps) {
   if (!articles.length) return null;
+  return (
+    <section aria-labelledby="news-title" className={cn(container, "mt-16")}>
+      <SectionHead id="news-title" title={dict.categories.news.label} note={dict.categories.news.description} {...sectionLink(lang, dict, "news")} />
+      <NewsBento lang={lang} articles={articles} />
+    </section>
+  );
+}
+
+/** Entertainment on Aceternity focus cards: hovering one poster blurs the rest. */
+export function EntertainmentSection({ lang, dict, articles }: SectionProps) {
+  if (!articles.length) return null;
+  const cards = articles.map((a) => ({
+    id: a.id,
+    href: articlePath(lang, a.slug),
+    title: a.title,
+    image: a.image,
+    source: a.source,
+    meta: (
+      <>
+        <span className="font-semibold text-white">{a.source}</span> · <TimeAgo iso={a.publishedAt} lang={lang} />
+      </>
+    ),
+  }));
   return (
     <section aria-labelledby="ent-title" className="mt-16 border-y border-rule bg-[linear-gradient(180deg,var(--color-mist),transparent)] py-12">
       <div className={container}>
-        <SectionHead id="ent-title" title={dict.categories.entertainment.label} {...sectionLink(lang, dict, "entertainment")} />
-        <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-          {articles.slice(0, 5).map((a, i) => (
-            <li key={a.id} className={cn("group relative overflow-hidden rounded-[3px] bg-ink", i === 3 && "md:hidden lg:block", i === 4 && "hidden lg:block")}>
-              <NewsImage src={a.image} alt="" source={a.source} className="aspect-[3/4]" imgClassName="transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transition-none" />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/85 to-transparent p-4 pt-20 text-white">
-                <h3 className="headline line-clamp-4 text-base leading-snug sm:text-lg">
-                  <Link href={articlePath(lang, a.slug)} className="after:absolute after:inset-0 after:content-[''] group-hover:text-mustard">
-                    {a.title}
-                  </Link>
-                </h3>
-                <p className="mt-1.5 text-xs text-white/70">{a.source}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <SectionHead id="ent-title" title={dict.categories.entertainment.label} note={dict.categories.entertainment.description} {...sectionLink(lang, dict, "entertainment")} />
+        <FocusCards cards={cards} />
       </div>
     </section>
   );
 }
 
-/** Business and Technology side by side as compact desks. */
-export function TwinDesks({ lang, dict, business, technology }: { lang: Locale; dict: Dictionary; business: Article[]; technology: Article[] }) {
-  const desks: [Category, Article[]][] = [
-    ["business", business],
-    ["technology", technology],
-  ];
+/** How many stories the Technology row shows. */
+export const TECH_SIZE = 4;
+
+/** Technology: a row of picture cards, each headline under a thin crimson rule. */
+export function TechnologySection({ lang, dict, articles }: SectionProps) {
+  if (!articles.length) return null;
   return (
-    <div className={cn(container, "mt-16 grid gap-12 md:grid-cols-2")}>
-      {desks.map(([category, list]) =>
-        list.length ? (
-          <section key={category} aria-labelledby={`${category}-title`}>
-            <SectionHead id={`${category}-title`} title={dict.categories[category].label} {...sectionLink(lang, dict, category)} />
-            <StoryRow article={list[0]} lang={lang} dict={dict} className="pb-5 [&_h3]:text-xl" />
-            <ul className="divide-y divide-rule border-t border-rule">
-              {list.slice(1, 5).map((a) => (
-                <li key={a.id} className="py-3">
-                  <StoryText article={a} lang={lang} dict={dict} size="sm" />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null,
-      )}
-    </div>
+    <section aria-labelledby="tech-title" className={cn(container, "mt-16")}>
+      <SectionHead id="tech-title" title={dict.categories.technology.label} note={dict.categories.technology.description} {...sectionLink(lang, dict, "technology")} />
+      <ul className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+        {articles.map((a) => (
+          <li key={a.id}>
+            <article className="group relative">
+              <NewsImage
+                src={a.image}
+                alt=""
+                source={a.source}
+                className="aspect-[16/10] rounded-[3px]"
+                imgClassName="transition-transform duration-700 group-hover:scale-[1.03] motion-reduce:transition-none"
+              />
+              <div className="mt-3 border-t-2 border-crimson pt-2.5">
+                <h3 className="headline line-clamp-3 text-[1.0625rem] leading-snug">
+                  <Link href={articlePath(lang, a.slug)} className="story-link after:absolute after:inset-0 after:content-[''] group-hover:text-crimson">
+                    {a.title}
+                  </Link>
+                </h3>
+                <Meta source={a.source} className="mt-1.5">
+                  <TimeAgo iso={a.publishedAt} lang={lang} />
+                </Meta>
+              </div>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Digital Play: a dark band of Aceternity hover cards, picture on top. */
+export function DigitalPlaySection({ lang, dict, articles }: SectionProps) {
+  if (!articles.length) return null;
+  const items = articles.map((a) => ({
+    id: a.id,
+    href: articlePath(lang, a.slug),
+    header: <NewsImage src={a.image} alt="" source={a.source} className="aspect-[16/9] rounded-xl" />,
+    title: <span className="headline line-clamp-3 text-lg leading-snug tracking-normal">{a.title}</span>,
+    meta: (
+      <>
+        <span className="font-semibold text-zinc-300">{a.source}</span> · <TimeAgo iso={a.publishedAt} lang={lang} />
+      </>
+    ),
+  }));
+  return (
+    <section aria-labelledby="digital-title" className="mt-16 bg-ink py-12 text-white">
+      <div className={container}>
+        <SectionHead id="digital-title" title={dict.categories["digital-play"].label} note={dict.categories["digital-play"].description} tone="dark" {...sectionLink(lang, dict, "digital-play")} />
+        <HoverEffect items={items} className="-mx-2 py-0" cardClassName="p-0 [&>div>div]:p-3" />
+      </div>
+    </section>
   );
 }

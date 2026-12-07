@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark styles apply only under a .dark ancestor (the admin area), never from the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * Panj Darya design tokens
  * ink      #161B33  indigo ink: text, masthead bar, dark bands
@@ -22,6 +25,10 @@
   --color-river: #1f5aa6;
   --color-slate: #5a6178;
   --color-rule: #d9dce5;
+
+  /* Aceternity UI input shadow. */
+  --shadow-input:
+    0px 2px 3px -1px rgba(0, 0, 0, 0.1), 0px 1px 0px 0px rgba(25, 28, 33, 0.02), 0px 0px 0px 1px rgba(25, 28, 33, 0.08);
 
   --font-display: var(--display-stack);
   --font-body: var(--body-stack);

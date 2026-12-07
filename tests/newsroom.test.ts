@@ -1,17 +1,64 @@
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * In-memory stand-in for the Neon query function. It answers exactly the
+ * statements lib/newsroom/store.ts sends, so the store's own logic (validation,
+ * ordering, photo clean-up) runs for real without a database.
+ */
+const fake = vi.hoisted(() => {
+  type Row = Record<string, unknown>;
+  const state = { posts: [] as Row[], media: new Map<string, { mime: string; data: string }>() };
+  const POST_KEYS = ["id", "lang", "category", "title", "summary", "body", "author", "image", "published_at"];
+
+  async function query(text: string, params: unknown[] = []): Promise<Row[]> {
+    const sql = text.replace(/\s+/g, " ").trim();
+    if (sql.startsWith("SELECT") && sql.includes("FROM posts")) {
+      return [...state.posts].sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)));
+    }
+    if (sql.startsWith("INSERT INTO posts")) {
+      const row = Object.fromEntries(POST_KEYS.map((key, i) => [key, params[i]]));
+      state.posts.push(row);
+      return [row];
+    }
+    if (sql.startsWith("DELETE FROM posts")) {
+      const index = state.posts.findIndex((p) => p.id === params[0]);
+      return index < 0 ? [] : state.posts.splice(index, 1);
+    }
+    if (sql.startsWith("INSERT INTO media")) {
+      state.media.set(String(params[0]), { mime: String(params[1]), data: String(params[2]) });
+      return [];
+    }
+    if (sql.startsWith("DELETE FROM media")) {
+      state.media.delete(String(params[0]));
+      return [];
+    }
+    if (sql.startsWith("SELECT encode(bytes")) {
+      const file = state.media.get(String(params[0]));
+      return file ? [{ data: file.data }] : [];
+    }
+    throw new Error(`Unexpected SQL in test: ${sql}`);
+  }
+
+  return { state, query };
+});
+
+vi.mock("../lib/db", () => ({
+  db: () => ({ query: fake.query }),
+  isDatabaseConfigured: () => true,
+}));
+
+import { AttemptLimiter, createSessionToken, readSessionToken, SESSION_TTL_MS, sessionKey, verifySessionToken } from "../lib/admin/auth";
+import { hashPassword, verifyPassword } from "../lib/admin/password";
+import { normalizeEmail } from "../lib/admin/repository";
+import { getArticle } from "../lib/news";
 import { postToArticle } from "../lib/newsroom/article";
-import { AttemptLimiter, createSessionToken, passwordMatches, SESSION_TTL_MS, sessionKey, verifySessionToken } from "../lib/newsroom/auth";
 import { cleanText, detectImageType, parsePostInput, type PostInput } from "../lib/newsroom/schema";
 import { createPost, deletePost, listPosts, readUpload, saveUpload } from "../lib/newsroom/store";
-import { getArticle } from "../lib/news";
 import { idFromSlug } from "../lib/parse";
 
 const validInput = {
   lang: "pa",
-  category: "punjab",
+  category: "news",
   title: "  Ludhiana   gets a new bus terminal  ",
   summary: "The city opened a bus terminal with 40 bays on Friday, replacing the old stand near the clock tower.",
   body: "The terminal took two years to build.\r\n\r\n\r\nIt has waiting halls, a ticket office and parking for 300 cars. Officials said buses will start running from Monday morning.",
@@ -30,6 +77,12 @@ describe("parsePostInput", () => {
     );
   });
 
+  it("accepts each of the five sections", () => {
+    for (const category of ["news", "sports", "entertainment", "technology", "digital-play"]) {
+      expect(parsePostInput({ ...validInput, category }).ok).toBe(true);
+    }
+  });
+
   it("reports each bad field by name", () => {
     const result = parsePostInput({ ...validInput, category: "", title: "Short", imageUrl: "http://insecure.example/a.jpg", author: undefined });
     expect(result.ok).toBe(false);
@@ -37,8 +90,8 @@ describe("parsePostInput", () => {
     expect(Object.keys(result.errors).sort()).toEqual(["author", "category", "imageUrl", "title"]);
   });
 
-  it("rejects a language or section that doesn't exist", () => {
-    const result = parsePostInput({ ...validInput, lang: "fr", category: "weather" });
+  it("rejects a language or a retired section", () => {
+    const result = parsePostInput({ ...validInput, lang: "fr", category: "punjab" });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors).toMatchObject({ lang: "lang", category: "category" });
@@ -66,24 +119,51 @@ describe("detectImageType", () => {
   });
 });
 
-describe("editor sessions", () => {
-  const key = sessionKey("s".repeat(32), "correct horse battery");
-
-  it("matches only the exact password", () => {
-    expect(passwordMatches("correct horse battery", "correct horse battery")).toBe(true);
-    expect(passwordMatches("correct horse", "correct horse battery")).toBe(false);
-    expect(passwordMatches("", "")).toBe(false);
+describe("admin passwords", () => {
+  it("verifies the right password and nothing else", async () => {
+    const stored = await hashPassword("river@desk42");
+    expect(stored).toMatch(/^scrypt\$16384\$8\$1\$[\w-]+\$[\w-]+$/);
+    expect(await verifyPassword("river@desk42", stored)).toBe(true);
+    expect(await verifyPassword("river@Desk42", stored)).toBe(false);
+    expect(await verifyPassword("", stored)).toBe(false);
   });
 
-  it("accepts a fresh token and rejects expired, tampered or foreign ones", () => {
-    const now = 1_700_000_000_000;
-    const token = createSessionToken(key, now);
+  it("salts every hash", async () => {
+    expect(await hashPassword("same")).not.toBe(await hashPassword("same"));
+  });
+
+  it("never matches a malformed hash", async () => {
+    expect(await verifyPassword("x", "")).toBe(false);
+    expect(await verifyPassword("x", "plain-text-password")).toBe(false);
+    expect(await verifyPassword("x", "scrypt$0$8$1$c2FsdA$aGFzaA")).toBe(false);
+    expect(await verifyPassword("x", "bcrypt$16384$8$1$c2FsdA$aGFzaA")).toBe(false);
+  });
+
+  it("compares emails case-insensitively", () => {
+    expect(normalizeEmail("  Admin@Example.COM ")).toBe("admin@example.com");
+  });
+});
+
+describe("admin sessions", () => {
+  const key = sessionKey("s".repeat(32), "scrypt$hash-one");
+  const now = 1_700_000_000_000;
+
+  it("accepts a fresh token and carries the admin id", () => {
+    const token = createSessionToken(key, 7, now);
     expect(verifySessionToken(token, key, now + 1000)).toBe(true);
+    expect(readSessionToken(token)).toEqual({ adminId: 7, expires: now + SESSION_TTL_MS });
+  });
+
+  it("rejects expired, tampered or foreign tokens", () => {
+    const token = createSessionToken(key, 7, now);
+    const [, expires, signature] = token.split(".");
     expect(verifySessionToken(token, key, now + SESSION_TTL_MS + 1)).toBe(false);
-    const [expires, signature] = token.split(".");
-    expect(verifySessionToken(`${Number(expires) + 1}.${signature}`, key, now)).toBe(false);
-    expect(verifySessionToken(token, sessionKey("s".repeat(32), "a new password"), now)).toBe(false);
+    expect(verifySessionToken(`8.${expires}.${signature}`, key, now)).toBe(false);
+    expect(verifySessionToken(`7.${Number(expires) + 1}.${signature}`, key, now)).toBe(false);
+    // A password change gives a new hash, which signs out old sessions.
+    expect(verifySessionToken(token, sessionKey("s".repeat(32), "scrypt$hash-two"), now)).toBe(false);
     expect(verifySessionToken("garbage", key, now)).toBe(false);
+    expect(readSessionToken("1.2.3.4")).toBeNull();
   });
 
   it("locks an address out after too many failures until the window ends", () => {
@@ -106,27 +186,22 @@ describe("editor sessions", () => {
 
   it("keeps a bounded number of addresses, dropping the oldest", () => {
     const limiter = new AttemptLimiter(1, 60_000, 3);
-    ["a", "b", "c", "d"].forEach((key) => limiter.fail(key, 0));
+    ["a", "b", "c", "d"].forEach((k) => limiter.fail(k, 0));
     expect(limiter.retryAfterMs("a", 1)).toBe(0);
     expect(limiter.retryAfterMs("d", 1)).toBeGreaterThan(0);
   });
 });
 
 describe("newsroom store", () => {
-  let dir: string;
   const input = (overrides: Partial<PostInput> = {}): PostInput => {
     const parsed = parsePostInput(validInput);
     if (!parsed.ok) throw new Error("fixture is invalid");
     return { ...parsed.data, ...overrides };
   };
 
-  beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "newsroom-"));
-    process.env.NEWSROOM_DATA_DIR = dir;
-  });
-
-  afterAll(() => {
-    delete process.env.NEWSROOM_DATA_DIR;
+  beforeEach(() => {
+    fake.state.posts.length = 0;
+    fake.state.media.clear();
   });
 
   it("starts empty, then lists stories newest first", async () => {
@@ -134,62 +209,55 @@ describe("newsroom store", () => {
     const first = await createPost(input(), null, new Date("2026-12-01T10:00:00Z"));
     const second = await createPost(input({ title: "Second story about the terminal" }), null, new Date("2026-12-02T10:00:00Z"));
     expect((await listPosts()).map((p) => p.id)).toEqual([second.id, first.id]);
-    await rm(dir, { recursive: true, force: true });
-  });
-
-  it("keeps every story when two are published at the same moment", async () => {
-    await Promise.all([createPost(input()), createPost(input({ title: "Another story from the desk" }))]);
-    expect(await listPosts()).toHaveLength(2);
-    await rm(dir, { recursive: true, force: true });
   });
 
   it("deletes a story together with its uploaded photo", async () => {
-    const image = await saveUpload(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]));
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const image = await saveUpload(bytes);
     expect(image).toMatch(/^\/media\/[0-9a-f-]{36}\.jpg$/);
     const name = image.slice("/media/".length);
-    expect(await readUpload(name)).toMatchObject({ type: "image/jpeg" });
+    const stored = await readUpload(name);
+    expect(stored?.type).toBe("image/jpeg");
+    expect(new Uint8Array(stored?.bytes ?? [])).toEqual(bytes);
 
     const post = await createPost(input(), image);
     expect((await deletePost(post.id))?.id).toBe(post.id);
     expect(await listPosts()).toEqual([]);
-    expect(await readdir(path.join(dir, "uploads"))).toEqual([]);
+    expect(fake.state.media.size).toBe(0);
     expect(await deletePost(post.id)).toBeNull();
-    await rm(dir, { recursive: true, force: true });
   });
 
-  it("only serves upload names it could have created", async () => {
-    await writeFile(path.join(dir, "secret.txt"), "nope");
+  it("refuses uploads that are not pictures", async () => {
+    await expect(saveUpload(new TextEncoder().encode("<svg/>"))).rejects.toThrow(/Unsupported/);
+    expect(fake.state.media.size).toBe(0);
+  });
+
+  it("only looks up upload names it could have created", async () => {
+    const spy = vi.spyOn(fake, "query");
     expect(await readUpload("../secret.txt")).toBeNull();
     expect(await readUpload("secret.txt")).toBeNull();
-    await rm(dir, { recursive: true, force: true });
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it("rejects a stored photo link that isn't an upload or https", async () => {
-    const post = { id: "abcdef0123", lang: "en", category: "india", title: "T", summary: "", body: "", author: "", publishedAt: "2026-12-01T00:00:00Z" };
-    await writeFile(path.join(dir, "newsroom.json"), JSON.stringify({ version: 1, posts: [{ ...post, image: "javascript:alert(1)" }] }));
+    const row = { id: "abcdef0123", lang: "en", category: "news", title: "T", summary: "", body: "", author: "", published_at: "2026-12-01T00:00:00Z" };
+    fake.state.posts.push({ ...row, image: "javascript:alert(1)" });
     await expect(listPosts()).rejects.toThrow(/not valid/);
-    await writeFile(path.join(dir, "newsroom.json"), JSON.stringify({ version: 1, posts: [{ ...post, image: "/media/00000000-0000-0000-0000-000000000000.png" }] }));
+    fake.state.posts.length = 0;
+    fake.state.posts.push({ ...row, image: "/media/00000000-0000-0000-0000-000000000000.png" });
     expect(await listPosts()).toHaveLength(1);
-    await rm(dir, { recursive: true, force: true });
-  });
-
-  it("refuses to read a damaged file instead of treating it as empty", async () => {
-    await writeFile(path.join(dir, "newsroom.json"), JSON.stringify({ version: 1, posts: [{ id: "nope" }] }));
-    await expect(listPosts()).rejects.toThrow(/not valid/);
-    await expect(createPost(input())).rejects.toThrow(/not valid/);
-    await rm(dir, { recursive: true, force: true });
   });
 
   it("serves a published story as an article with its own permalink", async () => {
     const post = await createPost(input(), "https://example.com/bus.jpg");
     const article = postToArticle(post);
-    expect(article).toMatchObject({ id: post.id, lang: "pa", category: "punjab", origin: "newsroom", author: "Harpreet Kaur" });
+    expect(article).toMatchObject({ id: post.id, lang: "pa", category: "news", origin: "newsroom", author: "Harpreet Kaur" });
     expect(article.source).toBe("ਪੰਜ ਦਰਿਆ");
     expect(idFromSlug(article.slug)).toBe(post.id);
     expect(article.link).toContain(`/pa/news/`);
 
-    // Found straight from the store, without waiting on any outside feed.
+    // Found straight from the database, without waiting on any outside feed.
     expect((await getArticle("pa", post.id))?.title).toBe(post.title);
-    await rm(dir, { recursive: true, force: true });
   });
 });

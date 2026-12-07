@@ -72,7 +72,7 @@ describe("parseFeed", () => {
     expect(first.summary).toBe("ਪੰਜਾਬ ਦੀ ਸਿਆਸਤ ਵਿੱਚ ਅਕਾਲੀ ਦਲ ਸਰਗਰਮ।");
     expect(first.author).toBe("ਸ਼ੰਕਰ ਦਾਸ");
     expect(first.image).toBe("https://img.example.com/large.jpg");
-    expect(first.category).toBe("punjab");
+    expect(first.category).toBe("news");
     expect(first.publishedAt).toBe("2026-12-06T10:14:33.000Z");
   });
 
@@ -84,15 +84,15 @@ describe("parseFeed", () => {
   });
 
   it("uses the Google News <source> as publisher and trims it from the title", () => {
-    const gn = parseFeed(RSS, { lang: "en", category: "punjab", source: "Google News" })[2];
+    const gn = parseFeed(RSS, { lang: "en", category: "news", source: "Google News" })[2];
     expect(gn.source).toBe("Punjabi Tribune");
     expect(gn.title).toBe("Modi in Moga");
     expect(gn.summary).toBe("");
-    expect(gn.category).toBe("punjab");
+    expect(gn.category).toBe("news");
   });
 
   it("returns nothing for malformed or empty documents", () => {
-    expect(parseFeed("<html><body>blocked</body></html>", { lang: "en", category: "india", source: "X" })).toEqual([]);
+    expect(parseFeed("<html><body>blocked</body></html>", { lang: "en", category: "news", source: "X" })).toEqual([]);
   });
 });
 
@@ -127,14 +127,22 @@ describe("clipSummary", () => {
 describe("helpers", () => {
   it("infers categories from URL paths", () => {
     expect(inferCategory("https://x.com/sports/cricket/a")).toBe("sports");
-    expect(inferCategory("https://x.com/cities/chandigarh/a")).toBe("punjab");
-    expect(inferCategory("https://x.com/india-news/a")).toBe("india");
+    expect(inferCategory("https://x.com/entertainment/bollywood/a")).toBe("entertainment");
+    expect(inferCategory("https://x.com/technology/gaming/a")).toBe("digital-play");
+    expect(inferCategory("https://x.com/cities/chandigarh/a")).toBe("news");
+  });
+
+  it("files tech stories under Technology and gaming ones under Digital Play", () => {
+    expect(inferCategory("https://x.com/technology/tech-news/a")).toBe("technology");
+    expect(inferCategory("https://x.com/gadgets/mobiles/a")).toBe("technology");
+    expect(inferCategory("https://x.com/technology/ai/a")).toBe("technology");
+    expect(inferCategory("https://x.com/games/esports/a")).toBe("digital-play");
   });
 
   it("ignores the title slug and partial words when inferring a section", () => {
-    expect(inferCategory("https://x.com/india-news/transport-strike-hits-sports-fans")).toBe("india");
-    expect(inferCategory("https://x.com/news/scotland-lottery/a")).toBe("india");
-    expect(inferCategory("https://x.com/world-news/us/a")).toBe("world");
+    expect(inferCategory("https://x.com/india-news/transport-strike-hits-sports-fans")).toBe("news");
+    expect(inferCategory("https://x.com/news/scotland-lottery/a")).toBe("news");
+    expect(inferCategory("https://x.com/news/gamechanger-policy/a")).toBe("news");
   });
 
   it("removes XML-illegal control characters", () => {
@@ -148,7 +156,7 @@ describe("helpers", () => {
 
   it("merges lists newest first without duplicate titles", () => {
     const make = (id: string, title: string, at: string): Article => ({
-      id, slug: id, lang: "en", category: "india", title, summary: "", link: `https://x/${id}`,
+      id, slug: id, lang: "en", category: "news", title, summary: "", link: `https://x/${id}`,
       image: null, source: "X", author: null, publishedAt: at,
     });
     const merged = mergeArticles([

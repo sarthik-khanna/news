@@ -1,7 +1,7 @@
 import type { PostField } from "./schema";
 
 export interface SignInState {
-  error: "wrongPassword" | "tooManyAttempts" | "notConfigured" | null;
+  error: "wrongCredentials" | "tooManyAttempts" | "notConfigured" | "unavailable" | null;
   minutes?: number;
 }
 

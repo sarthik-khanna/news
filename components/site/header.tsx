@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { PenLine, Search } from "lucide-react";
-import { CATEGORIES, type Category, type Dictionary, type Locale } from "@/lib/i18n";
+import { Search } from "lucide-react";
+import { localePath, CATEGORIES, type Category, type Dictionary, type Locale } from "@/lib/i18n";
 import { formatToday } from "@/lib/format";
-import { getNewsroomStrings } from "@/lib/newsroom/strings";
 import { RiverMark } from "@/components/news/primitives";
 import { LiveClock } from "@/components/news/client-bits";
 import { LanguageSwitcher, NavBar } from "./nav";
@@ -14,7 +13,7 @@ interface HeaderProps {
 
 export function Wordmark({ lang, dict, tone = "light" }: HeaderProps & { tone?: "light" | "dark" }) {
   return (
-    <Link href={`/${lang}`} className="group inline-flex items-center gap-3" aria-label={dict.site.name}>
+    <Link href={localePath(lang)} className="group inline-flex items-center gap-3" aria-label={dict.site.name}>
       <span className="flex h-12 w-12 shrink-0 items-end justify-center bg-ink pb-2.5 sm:h-14 sm:w-14">
         <RiverMark className="h-6 sm:h-7 [&>span]:w-1" />
       </span>
@@ -42,19 +41,12 @@ export function Header({ lang, dict }: HeaderProps) {
               <LiveClock lang={lang} />
             </span>
           </p>
-          <div className="flex items-center gap-4">
-            <Link href={`/${lang}/newsroom`} className="inline-flex items-center gap-1.5 font-semibold text-mustard hover:text-white">
-              <PenLine className="h-3.5 w-3.5" aria-hidden />
-              <span className="hidden sm:inline">{getNewsroomStrings(lang).navLink}</span>
-              <span className="sr-only sm:hidden">{getNewsroomStrings(lang).navLink}</span>
-            </Link>
-            <LanguageSwitcher lang={lang} label={dict.ui.language} />
-          </div>
+          <LanguageSwitcher lang={lang} label={dict.ui.language} />
         </div>
       </div>
       <header className="mx-auto flex max-w-[84rem] items-center justify-between gap-6 px-4 py-5 sm:px-6 sm:py-6">
         <Wordmark lang={lang} dict={dict} />
-        <form action={`/${lang}/search`} role="search" className="hidden w-full max-w-xs md:block">
+        <form action={localePath(lang, "/search")} role="search" className="hidden w-full max-w-xs md:block">
           <div className="flex items-center gap-2 border-b-2 border-ink py-1.5 focus-within:border-crimson">
             <input
               name="q"

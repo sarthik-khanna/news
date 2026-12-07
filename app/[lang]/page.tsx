@@ -1,26 +1,26 @@
 import { notFound } from "next/navigation";
 import {
-  IndiaAndPolitics,
+  DigitalPlaySection,
+  EntertainmentSection,
   LeadStory,
-  PosterRow,
-  PunjabDesk,
+  NewsSection,
   SportsBlock,
+  TECH_SIZE,
+  TechnologySection,
   TopStrip,
   TrendingBand,
-  TwinDesks,
-  WorldRail,
 } from "@/components/news/home-sections";
+import { BENTO_SIZE } from "@/components/news/news-bento";
 import { JsonLd } from "@/components/news/json-ld";
 import { LatestFeed } from "@/components/news/latest-feed";
 import { LivePanel } from "@/components/news/live-panel";
-import { NewsroomDesk } from "@/components/news/newsroom-desk";
 import { SectionHead } from "@/components/news/primitives";
 import { articlePath, siteUrl } from "@/lib/format";
-import { CATEGORIES, getDictionary, INTL_LOCALE, isLocale, type Category } from "@/lib/i18n";
-import { getNewsroomStrings } from "@/lib/newsroom/strings";
+import { localePath, CATEGORIES, getDictionary, INTL_LOCALE, isLocale, type Category } from "@/lib/i18n";
 import { getAllArticles, getAllSections, getSection } from "@/lib/news";
 import { pickTrending } from "@/lib/rank";
-import { take, takeWithLead, toFeedItem, toLite } from "@/lib/select";
+import { isOwnStory, ownFirst, take, takeWithLead, toFeedItem, toLite } from "@/lib/select";
+import type { Article } from "@/lib/types";
 
 export const revalidate = 300;
 
@@ -31,10 +31,11 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
 
   const [sections, top, all] = await Promise.all([getAllSections(lang), getSection(lang, "top"), getAllArticles(lang)]);
   const used = new Set<string>();
-  const front = top.length ? top : all;
-  // Our own stories get their own band, so the wire sections below don't repeat them.
-  const desk = take(all.filter((a) => a.origin === "newsroom"), 5, used);
-  const newsroom = getNewsroomStrings(lang);
+  // Stories published from the admin dashboard lead the section they were
+  // published in (see ownFirst below), so the lead, strip and trending picks
+  // above the sections leave them alone.
+  const wire = (list: Article[]) => list.filter((a) => !isOwnStory(a));
+  const front = wire(top.length ? top : all);
 
   const withImage = take(front, 1, used, { image: true });
   const [lead] = withImage.length ? withImage : take(front, 1, used);
@@ -50,17 +51,16 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
   const strip = take(front, 3, used);
   const shownAbove = [lead.id, ...strip.map((a) => a.id)];
   const live = top.slice(0, 16).map(toLite);
-  const trending = pickTrending(all.filter((a) => !used.has(a.id)), 5);
+  const trending = pickTrending(wire(all).filter((a) => !used.has(a.id)), 5);
   trending.forEach((a) => used.add(a.id));
 
-  const punjab = takeWithLead(sections.punjab, 10, used);
-  const india = takeWithLead(sections.india, 5, used);
-  const politics = take(sections.politics, 5, used);
-  const world = take(sections.world, 8, used, { image: true });
-  const sports = takeWithLead(sections.sports, 6, used);
-  const entertainment = take(sections.entertainment, 5, used, { image: true });
-  const business = takeWithLead(sections.business, 5, used);
-  const technology = takeWithLead(sections.technology, 5, used);
+  const news = take(ownFirst(sections.news), BENTO_SIZE, used, { image: true });
+  const sports = takeWithLead(ownFirst(sections.sports), 6, used);
+  const entertainment = take(ownFirst(sections.entertainment), 6, used, { image: true });
+  // Digital Play is picked before Technology: both draw on the same tech feeds,
+  // and the gaming stories belong in the gaming band.
+  const digitalPlay = take(ownFirst(sections["digital-play"]), 6, used, { image: true });
+  const technology = take(ownFirst(sections.technology), TECH_SIZE, used, { image: true });
   const latest = all.slice(0, 80).map(toFeedItem);
 
   const categoryLabels = Object.fromEntries(CATEGORIES.map((c) => [c, dict.categories[c].label])) as Record<Category, string>;
@@ -73,11 +73,11 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
           "@context": "https://schema.org",
           "@type": "WebSite",
           name: dict.site.name,
-          url: `${base}/${lang}`,
+          url: `${base}${localePath(lang)}`,
           inLanguage: INTL_LOCALE[lang],
           potentialAction: {
             "@type": "SearchAction",
-            target: `${base}/${lang}/search?q={search_term_string}`,
+            target: `${base}${localePath(lang, "/search")}?q={search_term_string}`,
             "query-input": "required name=search_term_string",
           },
         }}
@@ -108,14 +108,12 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
         </div>
       </div>
 
-      <NewsroomDesk lang={lang} dict={dict} articles={desk} title={newsroom.deskTitle} note={newsroom.deskNote} />
       <TrendingBand lang={lang} dict={dict} articles={trending} />
-      <PunjabDesk lang={lang} dict={dict} articles={punjab} />
-      <IndiaAndPolitics lang={lang} dict={dict} india={india} politics={politics} />
-      <WorldRail lang={lang} dict={dict} articles={world} />
+      <NewsSection lang={lang} dict={dict} articles={news} />
       <SportsBlock lang={lang} dict={dict} articles={sports} />
-      <PosterRow lang={lang} dict={dict} articles={entertainment} />
-      <TwinDesks lang={lang} dict={dict} business={business} technology={technology} />
+      <EntertainmentSection lang={lang} dict={dict} articles={entertainment} />
+      <TechnologySection lang={lang} dict={dict} articles={technology} />
+      <DigitalPlaySection lang={lang} dict={dict} articles={digitalPlay} />
 
       <section aria-labelledby="latest-title" className="mx-auto mt-16 max-w-[60rem] px-4 sm:px-6">
         <SectionHead id="latest-title" title={dict.ui.latest} />

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Search } from "lucide-react";
 import { Breadcrumbs } from "@/components/news/breadcrumbs";
 import { StoryRow } from "@/components/news/stories";
-import { CATEGORIES, fill, getDictionary, INTL_LOCALE, isCategory, isLocale, type Category } from "@/lib/i18n";
+import { localePath, CATEGORIES, fill, getDictionary, INTL_LOCALE, isCategory, isLocale, type Category } from "@/lib/i18n";
 import { getAllArticles } from "@/lib/news";
 import { searchArticles } from "@/lib/rank";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[la
   return {
     title: q ? fill(dict.ui.resultsFor, { q }) : dict.ui.searchTitle,
     robots: { index: false, follow: true },
-    alternates: { canonical: `/${lang}/search` },
+    alternates: { canonical: localePath(lang, "/search") },
   };
 }
 
@@ -46,15 +46,15 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
   const href = (c: Category | null) => {
     const sp = new URLSearchParams({ q });
     if (c) sp.set("cat", c);
-    return `/${lang}/search?${sp.toString()}`;
+    return `${localePath(lang, "/search")}?${sp.toString()}`;
   };
 
   return (
     <div className="mx-auto max-w-[60rem] px-4 pt-6 sm:px-6">
-      <Breadcrumbs items={[{ label: dict.ui.home, href: `/${lang}` }, { label: dict.ui.search }]} />
+      <Breadcrumbs items={[{ label: dict.ui.home, href: localePath(lang) }, { label: dict.ui.search }]} />
       <h1 className="headline-tight mt-6 text-5xl sm:text-7xl">{q ? fill(dict.ui.resultsFor, { q }) : dict.ui.searchTitle}</h1>
 
-      <form action={`/${lang}/search`} role="search" className="mt-8">
+      <form action={localePath(lang, "/search")} role="search" className="mt-8">
         <div className="flex items-center gap-3 border-b-[3px] border-ink pb-2 focus-within:border-crimson">
           <Search className="h-6 w-6 shrink-0 text-ink" aria-hidden />
           <input

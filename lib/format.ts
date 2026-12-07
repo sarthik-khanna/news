@@ -1,4 +1,4 @@
-import { INTL_LOCALE, type Locale } from "./i18n";
+import { INTL_LOCALE, localePath, type Locale } from "./i18n";
 
 export const TIME_ZONE = "Asia/Kolkata";
 
@@ -74,5 +74,5 @@ export function siteUrl(): string {
 
 /** Story URL path; the slug is percent-encoded so Devanagari/Gurmukhi URLs are valid in XML and sitemaps. */
 export function articlePath(lang: Locale, slug: string): string {
-  return `/${lang}/news/${encodeURIComponent(slug)}`;
+  return localePath(lang, `/news/${encodeURIComponent(slug)}`);
 }

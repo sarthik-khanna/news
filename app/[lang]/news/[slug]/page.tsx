@@ -5,10 +5,9 @@ import { Breadcrumbs } from "@/components/news/breadcrumbs";
 import { NewsImage, TimeAgo } from "@/components/news/client-bits";
 import { JsonLd } from "@/components/news/json-ld";
 import { Kicker, RiverMark } from "@/components/news/primitives";
-import { ShareBar } from "@/components/news/share-bar";
 import { StoryRow, StoryTile } from "@/components/news/stories";
 import { articlePath, formatDate, siteUrl } from "@/lib/format";
-import { fill, getDictionary, INTL_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { localePath, fill, getDictionary, INTL_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { getAllArticles, getArticle, getSection } from "@/lib/news";
 import { absoluteImage } from "@/lib/newsroom/article";
 import { idFromSlug } from "@/lib/parse";
@@ -110,7 +109,7 @@ export default async function StoryPage({ params }: PageProps<"/[lang]/news/[slu
           mainEntityOfPage: { "@type": "WebPage", "@id": url },
           isBasedOn: own ? undefined : article.link,
           author: article.author ? { "@type": "Person", name: article.author } : { "@type": "Organization", name: article.source },
-          publisher: { "@type": "Organization", name: dict.site.name, url: `${base}/${lang}` },
+          publisher: { "@type": "Organization", name: dict.site.name, url: `${base}${localePath(lang)}` },
         }}
       />
       <JsonLd
@@ -118,8 +117,8 @@ export default async function StoryPage({ params }: PageProps<"/[lang]/news/[slu
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           itemListElement: [
-            { "@type": "ListItem", position: 1, name: dict.ui.home, item: `${base}/${lang}` },
-            { "@type": "ListItem", position: 2, name: category.label, item: `${base}/${lang}/${article.category}` },
+            { "@type": "ListItem", position: 1, name: dict.ui.home, item: `${base}${localePath(lang)}` },
+            { "@type": "ListItem", position: 2, name: category.label, item: `${base}${localePath(lang, `/${article.category}`)}` },
             { "@type": "ListItem", position: 3, name: article.title, item: url },
           ],
         }}
@@ -127,14 +126,14 @@ export default async function StoryPage({ params }: PageProps<"/[lang]/news/[slu
 
       <div className="mx-auto grid max-w-[84rem] gap-12 px-4 pt-6 sm:px-6 lg:grid-cols-12">
         <article className="lg:col-span-8">
-          <Breadcrumbs items={[{ label: dict.ui.home, href: `/${lang}` }, { label: category.label, href: `/${lang}/${article.category}` }]} />
+          <Breadcrumbs items={[{ label: dict.ui.home, href: localePath(lang) }, { label: category.label, href: localePath(lang, `/${article.category}`) }]} />
 
           <header className="mt-8">
             <Kicker lang={lang} category={article.category} dict={dict} />
             <h1 className="headline-tight mt-3 text-[2.1rem] leading-[1.05] sm:text-5xl lg:text-[3.6rem]">{article.title}</h1>
             {standfirst ? <p className="mt-5 max-w-[60ch] font-body text-xl leading-relaxed text-ink/80 sm:text-[1.4rem]">{standfirst}</p> : null}
 
-            <div className="mt-6 flex flex-col gap-5 border-y border-rule py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-6 border-y border-rule py-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-ink text-lg font-semibold text-mustard" aria-hidden>
                   {initials(article.source)}
@@ -150,7 +149,6 @@ export default async function StoryPage({ params }: PageProps<"/[lang]/news/[slu
                   </p>
                 </div>
               </div>
-              <ShareBar url={url} title={article.title} labels={{ share: dict.ui.share, copyLink: dict.ui.copyLink, copied: dict.ui.copied }} />
             </div>
           </header>
 

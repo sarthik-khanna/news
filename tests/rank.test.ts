@@ -9,7 +9,7 @@ let n = 0;
 function story(title: string, source: string, hoursAgo = 1, extra: Partial<Article> = {}): Article {
   n += 1;
   return {
-    id: `id${n}`, slug: `s${n}`, lang: "en", category: "india", title, summary: "", link: `https://x/${n}`,
+    id: `id${n}`, slug: `s${n}`, lang: "en", category: "news", title, summary: "", link: `https://x/${n}`,
     image: null, source, author: null, publishedAt: new Date(NOW - hoursAgo * 3_600_000).toISOString(), ...extra,
   };
 }
@@ -39,9 +39,9 @@ describe("pickTrending", () => {
 
 describe("searchArticles", () => {
   const list = [
-    story("Farmers protest in Ludhiana", "A", 2, { category: "punjab" }),
-    story("Ludhiana weather turns cold", "B", 1, { category: "punjab", summary: "fog warning" }),
-    story("Stock market in Mumbai", "C", 1, { category: "business", summary: "Ludhiana traders" }),
+    story("Farmers protest in Ludhiana", "A", 2, { category: "news" }),
+    story("Ludhiana weather turns cold", "B", 1, { category: "news", summary: "fog warning" }),
+    story("Stock market in Mumbai", "C", 1, { category: "digital-play", summary: "Ludhiana traders" }),
   ];
 
   it("requires every term and ranks headline hits first", () => {
@@ -51,7 +51,7 @@ describe("searchArticles", () => {
   });
 
   it("filters by category and ignores empty queries", () => {
-    expect(searchArticles(list, "ludhiana", "business")).toHaveLength(1);
+    expect(searchArticles(list, "ludhiana", "digital-play")).toHaveLength(1);
     expect(searchArticles(list, "   ")).toEqual([]);
   });
 });

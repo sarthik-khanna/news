@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { CATEGORIES, LANGUAGE_NAMES, LOCALES, type Dictionary, type Locale } from "@/lib/i18n";
+import { CATEGORIES, localePath, LOCALES, type Dictionary, type Locale } from "@/lib/i18n";
 import { publishersFor } from "@/lib/feeds";
 import { Wordmark } from "./header";
-import { getNewsroomStrings } from "@/lib/newsroom/strings";
+import { LanguageLink } from "./nav";
 
 export function Footer({ lang, dict }: { lang: Locale; dict: Dictionary }) {
   const year = new Date().getFullYear();
@@ -24,7 +24,7 @@ export function Footer({ lang, dict }: { lang: Locale; dict: Dictionary }) {
           <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5 md:grid-cols-1">
             {CATEGORIES.map((c) => (
               <li key={c}>
-                <Link href={`/${lang}/${c}`} className="story-link text-white/85 hover:text-white">
+                <Link href={localePath(lang, `/${c}`)} className="story-link text-white/85 hover:text-white">
                   {dict.categories[c].label}
                 </Link>
               </li>
@@ -36,19 +36,12 @@ export function Footer({ lang, dict }: { lang: Locale; dict: Dictionary }) {
           <ul className="mt-4 space-y-2.5">
             {LOCALES.map((code) => (
               <li key={code}>
-                <Link href={`/${code}`} hrefLang={code} lang={code} className="story-link text-white/85 hover:text-white">
-                  {LANGUAGE_NAMES[code].native}
-                </Link>
+                <LanguageLink code={code} className="story-link text-white/85 hover:text-white" />
               </li>
             ))}
             <li>
-              <Link href={`/${lang}/search`} className="story-link text-white/85 hover:text-white">
+              <Link href={localePath(lang, "/search")} className="story-link text-white/85 hover:text-white">
                 {dict.ui.search}
-              </Link>
-            </li>
-            <li>
-              <Link href={`/${lang}/newsroom`} className="story-link text-white/85 hover:text-white">
-                {getNewsroomStrings(lang).navLink}
               </Link>
             </li>
           </ul>

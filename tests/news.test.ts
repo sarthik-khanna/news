@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { preferFresh } from "../lib/news";
-import { take, takeWithLead } from "../lib/select";
+import { ownFirst, take, takeWithLead } from "../lib/select";
 import type { Article } from "../lib/types";
 
 const NOW = Date.parse("2026-12-06T12:00:00Z");
@@ -8,7 +8,7 @@ const DAY = 86_400_000;
 
 function story(id: string, daysAgo: number, image: string | null = null): Article {
   return {
-    id, slug: id, lang: "pa", category: "politics", title: `t${id}`, summary: "", link: `https://x/${id}`,
+    id, slug: id, lang: "pa", category: "news", title: `t${id}`, summary: "", link: `https://x/${id}`,
     image, source: "X", author: null, publishedAt: new Date(NOW - daysAgo * DAY).toISOString(),
   };
 }
@@ -32,5 +32,20 @@ describe("take / takeWithLead", () => {
     expect(take(list, 1, used).map((a) => a.id)).toEqual(["a"]);
     expect(takeWithLead(list, 2, used).map((a) => a.id)).toEqual(["b", "c"]);
     expect(take(list, 5, used)).toEqual([]);
+  });
+});
+
+describe("ownFirst", () => {
+  const own = (id: string, daysAgo: number, image: string | null = null): Article => ({ ...story(id, daysAgo, image), origin: "newsroom" });
+
+  it("puts stories published from the dashboard ahead of feed stories", () => {
+    const list = [story("wire-new", 0, "img"), own("ours-a", 1, "img"), story("wire-old", 2, "img"), own("ours-b", 3, "img")];
+    expect(ownFirst(list).map((a) => a.id)).toEqual(["ours-a", "ours-b", "wire-new", "wire-old"]);
+  });
+
+  it("keeps our own story in a photo-only section even without a photo", () => {
+    const used = new Set<string>();
+    const list = ownFirst([story("wire", 0, "img"), story("wire-bare", 0), own("ours", 1)]);
+    expect(take(list, 3, used, { image: true }).map((a) => a.id)).toEqual(["ours", "wire"]);
   });
 });

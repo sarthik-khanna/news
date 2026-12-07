@@ -1,26 +1,32 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
+import { AttemptLimiter } from "@/lib/admin/auth";
+import { LOGIN_PAGE } from "@/lib/admin/guard";
+import { decoyHash, verifyPassword } from "@/lib/admin/password";
+import { findAdminByEmail } from "@/lib/admin/repository";
+import { adminConfigured, clientAddress, currentAdmin, endSession, startSession } from "@/lib/admin/session";
 import { articlePath } from "@/lib/format";
-import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { postToArticle } from "@/lib/newsroom/article";
-import { AttemptLimiter, passwordMatches } from "@/lib/newsroom/auth";
 import type { PublishState, SignInState } from "@/lib/newsroom/form-state";
 import { detectImageType, MAX_IMAGE_BYTES, parsePostInput, type PostField } from "@/lib/newsroom/schema";
-import { clientAddress, endSession, isEditor, newsroomConfig, startSession } from "@/lib/newsroom/session";
-import { createPost, deletePost, MEDIA_PREFIX, removeUpload, saveUpload } from "@/lib/newsroom/store";
+import { createPost, deletePost, MEDIA_PREFIX, POSTS_TAG, removeUpload, saveUpload } from "@/lib/newsroom/store";
+
+const ADMIN_HOME = "/admin";
 
 const SIGN_IN_WINDOW_MS = 15 * 60 * 1000;
-/** Five wrong passwords per address, then a 15-minute wait. */
+/** Five wrong attempts per address, then a 15-minute wait. */
 const perAddress = new AttemptLimiter(5, SIGN_IN_WINDOW_MS);
 /** Site-wide cap, so changing addresses doesn't buy unlimited guesses. */
 const siteWide = new AttemptLimiter(30, SIGN_IN_WINDOW_MS);
 const SITE_KEY = "*";
 
-function interfaceLang(value: FormDataEntryValue | null): Locale {
-  return typeof value === "string" && isLocale(value) ? value : DEFAULT_LOCALE;
-}
+const credentialsSchema = z.object({
+  email: z.string().trim().max(254).pipe(z.email()),
+  password: z.string().min(1).max(200),
+});
 
 function text(formData: FormData, name: string): string | undefined {
   const value = formData.get(name);
@@ -28,28 +34,38 @@ function text(formData: FormData, name: string): string | undefined {
 }
 
 export async function signIn(_prev: SignInState, formData: FormData): Promise<SignInState> {
-  const lang = interfaceLang(formData.get("ui"));
-  const config = newsroomConfig();
-  if (!config) return { error: "notConfigured" };
+  if (!adminConfigured()) return { error: "notConfigured" };
 
   const address = await clientAddress();
   const waitMs = Math.max(perAddress.retryAfterMs(address), siteWide.retryAfterMs(SITE_KEY));
   if (waitMs > 0) return { error: "tooManyAttempts", minutes: Math.max(1, Math.ceil(waitMs / 60_000)) };
 
-  if (!passwordMatches(text(formData, "password") ?? "", config.password)) {
+  const parsed = credentialsSchema.safeParse({ email: text(formData, "email"), password: text(formData, "password") });
+  let admin;
+  try {
+    admin = parsed.success ? await findAdminByEmail(parsed.data.email) : null;
+    // Always run one password check, so an unknown email takes as long as a wrong password.
+    const matches = await verifyPassword(parsed.success ? parsed.data.password : "", admin?.passwordHash ?? (await decoyHash()));
+    if (!admin || !matches) admin = null;
+  } catch (error: unknown) {
+    console.error("[admin] sign-in failed", error);
+    return { error: "unavailable" };
+  }
+
+  if (!admin) {
     perAddress.fail(address);
     siteWide.fail(SITE_KEY);
-    return { error: "wrongPassword" };
+    return { error: "wrongCredentials" };
   }
 
   perAddress.reset(address);
-  await startSession(config);
-  redirect(`/${lang}/newsroom`);
+  await startSession(admin);
+  redirect(ADMIN_HOME);
 }
 
-export async function signOut(formData: FormData): Promise<void> {
+export async function signOut(): Promise<void> {
   await endSession();
-  redirect(`/${interfaceLang(formData.get("ui"))}/newsroom`);
+  redirect(LOGIN_PAGE);
 }
 
 /** Read the optional photo upload. Returns its bytes, null when none was chosen, or "invalid". */
@@ -63,7 +79,7 @@ async function readPhoto(formData: FormData): Promise<Uint8Array | null | "inval
 
 export async function publishStory(prev: PublishState, formData: FormData): Promise<PublishState> {
   const version = prev.version;
-  if (!(await isEditor())) return { status: "error", version, message: "signedOut", fields: {} };
+  if (!(await currentAdmin())) return { status: "error", version, message: "signedOut", fields: {} };
 
   const parsed = parsePostInput({
     lang: text(formData, "lang"),
@@ -85,26 +101,47 @@ export async function publishStory(prev: PublishState, formData: FormData): Prom
   try {
     image = photo ? await saveUpload(photo) : parsed.data.imageUrl || null;
     const post = await createPost(parsed.data, image);
-    // The new story belongs on every page of its edition: front page, section, ticker, search and feeds.
-    revalidatePath(`/${post.lang}`, "layout");
+    refreshAfterChange();
     return { status: "success", version: version + 1, title: post.title, href: articlePath(post.lang, postToArticle(post).slug) };
   } catch (error: unknown) {
-    console.error("[newsroom] publish failed", error);
+    console.error("[admin] publish failed", error);
     if (photo && image?.startsWith(MEDIA_PREFIX)) await removeUpload(image.slice(MEDIA_PREFIX.length)).catch(() => undefined);
     return { status: "error", version, message: "saveFailed", fields: {} };
   }
 }
 
-export async function deleteStory(formData: FormData): Promise<void> {
-  const lang = interfaceLang(formData.get("ui"));
-  const id = text(formData, "id");
-  if (!(await isEditor()) || !id || !/^[0-9a-f]{10}$/.test(id)) redirect(`/${lang}/newsroom`);
+/**
+ * After a story is published or deleted, make the change show at once:
+ * - expire the cached story list (the database query sits in Next's data cache);
+ * - drop every cached reader page (front pages, sections, story pages, RSS).
+ *   The reader routes live under app/[lang], and revalidatePath with "layout"
+ *   matches route files, so it takes the pattern "/[lang]". A literal "/en" names
+ *   no route file and silently refreshes nothing. That covers all three
+ *   editions; publishing is rare, so rebuilding the other two costs little.
+ */
+function refreshAfterChange(): void {
+  updateTag(POSTS_TAG);
+  revalidatePath("/[lang]", "layout");
+  // Every dashboard page (overview, stories, publish) shows counts or lists of stories.
+  revalidatePath(ADMIN_HOME, "layout");
+}
+
+export interface DeleteResult {
+  ok: boolean;
+}
+
+const POST_ID = /^[0-9a-f]{10}$/;
+
+export async function deleteStory(id: unknown): Promise<DeleteResult> {
+  if (!(await currentAdmin())) redirect(LOGIN_PAGE);
+  if (typeof id !== "string" || !POST_ID.test(id)) return { ok: false };
 
   try {
-    const removed = await deletePost(id);
-    if (removed) revalidatePath(`/${removed.lang}`, "layout");
+    await deletePost(id);
+    refreshAfterChange();
+    return { ok: true };
   } catch (error: unknown) {
-    console.error("[newsroom] delete failed", error);
+    console.error("[admin] delete failed", error);
+    return { ok: false };
   }
-  revalidatePath(`/${lang}/newsroom`);
 }

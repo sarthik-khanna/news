@@ -1,6 +1,9 @@
-export type ClassValue = string | false | null | undefined;
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
 
-/** Join class names, skipping falsy values. */
+export type { ClassValue };
+
+/** Join class names (skipping falsy values) and let later Tailwind classes win over conflicting earlier ones. */
 export function cn(...classes: ClassValue[]): string {
-  return classes.filter(Boolean).join(" ");
+  return twMerge(clsx(classes));
 }

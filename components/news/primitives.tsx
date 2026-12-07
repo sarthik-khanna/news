@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Category, Dictionary, Locale } from "@/lib/i18n";
+import { localePath } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface RiverMarkProps {
@@ -36,7 +37,7 @@ interface KickerProps {
 export function Kicker({ lang, category, dict, tone = "light", className }: KickerProps) {
   return (
     <Link
-      href={`/${lang}/${category}`}
+      href={localePath(lang, `/${category}`)}
       className={cn(
         "relative z-10 inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold tracking-wide",
         tone === "light" ? "text-crimson hover:text-crimson-deep" : "text-mustard hover:text-white",

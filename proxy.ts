@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { DEFAULT_LOCALE, isLocale, localePath, splitLocalePath, type Locale } from "@/lib/i18n";
 
 /** Pick hi/pa/en from a saved choice, then the browser's Accept-Language. */
 function preferredLocale(request: NextRequest): Locale {
@@ -20,19 +20,40 @@ function preferredLocale(request: NextRequest): Locale {
   return (ranked.find((r) => isLocale(r.lang))?.lang as Locale | undefined) ?? DEFAULT_LOCALE;
 }
 
+/**
+ * English is served without a language prefix: "/" and "/sports" are rewritten
+ * to the /en routes (the address bar keeps the short URL), and old /en/… links
+ * redirect to the short form. Hindi and Punjabi keep /hi and /pa.
+ */
 export function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
+  const { pathname } = request.nextUrl;
   const first = pathname.split("/")[1] ?? "";
+  const { rest } = splitLocalePath(pathname);
+
+  if (first === DEFAULT_LOCALE) {
+    const url = request.nextUrl.clone();
+    url.pathname = localePath(DEFAULT_LOCALE, rest);
+    return NextResponse.redirect(url, 308);
+  }
   if (isLocale(first)) return NextResponse.next();
 
-  const locale = preferredLocale(request);
+  // The bare home page still sends Hindi and Punjabi readers to their edition.
+  if (pathname === "/") {
+    const preferred = preferredLocale(request);
+    if (preferred !== DEFAULT_LOCALE) {
+      const url = request.nextUrl.clone();
+      url.pathname = localePath(preferred);
+      return NextResponse.redirect(url);
+    }
+  }
+
   const url = request.nextUrl.clone();
-  url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
-  url.search = search;
-  return NextResponse.redirect(url);
+  url.pathname = `/${DEFAULT_LOCALE}${rest}`;
+  return NextResponse.rewrite(url);
 }
 
 export const config = {
-  // Skip API routes, Next internals, metadata files and anything with a file extension.
-  matcher: ["/((?!api(?:/|$)|_next/static|_next/image|.*\\..*).*)"],
+  // Skip API routes, the admin area, uploaded photos, Next internals, metadata
+  // files and anything with a file extension.
+  matcher: ["/((?!api(?:/|$)|admin(?:/|$)|media(?:/|$)|_next/static|_next/image|.*\\..*).*)"],
 };

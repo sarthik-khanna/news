@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    // The old per-language publish desk moved to the single admin dashboard.
+    return [{ source: "/:lang(en|hi|pa)/newsroom", destination: "/admin", permanent: true }];
+  },
   async headers() {
     return [
       {

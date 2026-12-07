@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Menu, Search, X } from "lucide-react";
-import { CATEGORIES, LANGUAGE_NAMES, LOCALES, type Category, type Locale } from "@/lib/i18n";
+import { CATEGORIES, LANGUAGE_NAMES, LOCALES, localePath, splitLocalePath, type Category, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface NavLabels {
@@ -20,18 +20,37 @@ interface NavLabels {
 
 /** Path for the same page in another language; story pages fall back to that edition's front page. */
 export function switchLocalePath(pathname: string, target: Locale): string {
-  const parts = pathname.split("/").filter(Boolean);
-  if (!parts.length) return `/${target}`;
-  if (parts[1] === "news") return `/${target}`;
-  return `/${[target, ...parts.slice(1)].join("/")}`;
+  const { rest } = splitLocalePath(pathname);
+  if (rest.startsWith("/news/")) return localePath(target);
+  return localePath(target, rest);
 }
 
+/**
+ * The same page as seen from either side of the proxy rewrite: the server
+ * renders English pages as "/en/…" while the browser shows "/…", so compare
+ * paths only after normalising them.
+ */
+function publicPath(pathname: string): string {
+  const { lang, rest } = splitLocalePath(pathname);
+  return localePath(lang, rest);
+}
+
+/** Saved so the bare home page "/" keeps opening the reader's chosen edition. */
 function rememberLocale(lang: Locale) {
   document.cookie = `NEXT_LOCALE=${lang}; path=/; max-age=31536000; samesite=lax`;
 }
 
+/** A link to another edition's front page that also remembers the choice. */
+export function LanguageLink({ code, className }: { code: Locale; className?: string }) {
+  return (
+    <Link href={localePath(code)} hrefLang={code} lang={code} onClick={() => rememberLocale(code)} className={className}>
+      {LANGUAGE_NAMES[code].native}
+    </Link>
+  );
+}
+
 export function LanguageSwitcher({ lang, label, tone = "dark" }: { lang: Locale; label: string; tone?: "dark" | "light" }) {
-  const pathname = usePathname() ?? `/${lang}`;
+  const pathname = usePathname() ?? localePath(lang);
   return (
     <nav aria-label={label} className="flex items-center">
       {LOCALES.map((code) => {
@@ -69,7 +88,7 @@ export function NavBar({ lang, labels }: { lang: Locale; labels: NavLabels }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const items = [{ href: `/${lang}`, label: labels.home, key: "home" }, ...CATEGORIES.map((c) => ({ href: `/${lang}/${c}`, label: labels.categories[c], key: c }))];
+  const items = [{ href: localePath(lang), label: labels.home, key: "home" }, ...CATEGORIES.map((c) => ({ href: localePath(lang, `/${c}`), label: labels.categories[c], key: c }))];
 
   // Modal behaviour: focus inside, Tab wraps, Escape closes, page behind is inert, focus returns on close.
   useEffect(() => {
@@ -109,8 +128,9 @@ export function NavBar({ lang, labels }: { lang: Locale; labels: NavLabels }) {
     };
   }, [open]);
 
+  const current = publicPath(pathname);
   const isActive = (href: string, key: string) =>
-    key === "home" ? pathname === `/${lang}` : pathname === href || pathname.startsWith(`${href}/`);
+    key === "home" ? current === localePath(lang) : current === href || current.startsWith(`${href}/`);
 
   return (
     <div className="sticky top-0 z-40 border-b border-rule bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85">
@@ -147,7 +167,7 @@ export function NavBar({ lang, labels }: { lang: Locale; labels: NavLabels }) {
           })}
         </nav>
         <Link
-          href={`/${lang}/search`}
+          href={localePath(lang, "/search")}
           className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-ink hover:text-crimson"
           aria-label={labels.search}
         >
@@ -166,7 +186,7 @@ export function NavBar({ lang, labels }: { lang: Locale; labels: NavLabels }) {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form action={`/${lang}/search`} className="border-b border-white/15 px-5 py-4" role="search" onSubmit={() => setOpen(false)}>
+            <form action={localePath(lang, "/search")} className="border-b border-white/15 px-5 py-4" role="search" onSubmit={() => setOpen(false)}>
               <div className="flex items-center gap-2 border-b border-white/40 pb-2">
                 <Search className="h-4 w-4 text-white/60" aria-hidden />
                 <input name="q" type="search" aria-label={labels.search} placeholder={labels.searchPlaceholder} className="w-full bg-transparent text-base text-white placeholder:text-white/50 focus:outline-none" />
