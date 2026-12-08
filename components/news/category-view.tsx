@@ -11,6 +11,7 @@ import { localePath, CATEGORIES, fill, getDictionary, INTL_LOCALE, LOCALES, type
 import { getSection } from "@/lib/news";
 import { pickTrending } from "@/lib/rank";
 import { ownFirst, take, toFeedItem } from "@/lib/select";
+import { localizeGroups } from "@/lib/translate/articles";
 
 interface CategoryProps {
   lang: Locale;
@@ -36,13 +37,21 @@ export function categoryMetadata({ lang, category }: CategoryProps): Metadata {
 export async function CategoryView({ lang, category }: CategoryProps) {
   const dict = getDictionary(lang);
   const { label, description } = dict.categories[category];
-  const articles = await getSection(lang, category);
+  // Chosen from the English originals; only the words are translated.
+  const articles = await getSection(category);
 
   const used = new Set<string>();
   // Stories published from the admin dashboard lead the section.
-  const top = take(ownFirst(articles), BENTO_SIZE, used, { image: true });
-  const rest = articles.filter((a) => !used.has(a.id));
-  const trending = pickTrending(articles, 5);
+  const topPicks = take(ownFirst(articles), BENTO_SIZE, used, { image: true });
+  const { top, rest, trending, listed } = await localizeGroups(
+    {
+      top: topPicks,
+      rest: articles.filter((a) => !used.has(a.id)),
+      trending: pickTrending(articles, 5),
+      listed: articles.slice(0, 10),
+    },
+    lang,
+  );
   const others = CATEGORIES.filter((c) => c !== category);
   const categoryLabels = Object.fromEntries(CATEGORIES.map((c) => [c, dict.categories[c].label])) as Record<Category, string>;
   const base = siteUrl();
@@ -59,7 +68,7 @@ export async function CategoryView({ lang, category }: CategoryProps) {
           url: `${base}${localePath(lang, `/${category}`)}`,
           mainEntity: {
             "@type": "ItemList",
-            itemListElement: articles.slice(0, 10).map((a, i) => ({ "@type": "ListItem", position: i + 1, url: `${base}${articlePath(lang, a.slug)}`, name: a.title })),
+            itemListElement: listed.map((a, i) =>({ "@type": "ListItem", position: i + 1, url: `${base}${articlePath(lang, a.slug)}`, name: a.title })),
           },
         }}
       />

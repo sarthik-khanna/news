@@ -20,6 +20,7 @@ import { localePath, CATEGORIES, getDictionary, INTL_LOCALE, isLocale, type Cate
 import { getAllArticles, getAllSections, getSection } from "@/lib/news";
 import { pickTrending } from "@/lib/rank";
 import { isOwnStory, ownFirst, take, takeWithLead, toFeedItem, toLite } from "@/lib/select";
+import { localizeGroups, localizeStories } from "@/lib/translate/articles";
 import type { Article } from "@/lib/types";
 
 export const revalidate = 300;
@@ -29,7 +30,9 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
   if (!isLocale(lang)) notFound();
   const dict = getDictionary(lang);
 
-  const [sections, top, all] = await Promise.all([getAllSections(lang), getSection(lang, "top"), getAllArticles(lang)]);
+  // Stories are chosen from the English originals, so every edition carries the
+  // same ones in the same places; only what the page shows is then translated.
+  const [sections, top, all] = await Promise.all([getAllSections(), getSection("top"), getAllArticles()]);
   const used = new Set<string>();
   // Stories published from the admin dashboard lead the section they were
   // published in (see ownFirst below), so the lead, strip and trending picks
@@ -38,8 +41,8 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
   const front = wire(top.length ? top : all);
 
   const withImage = take(front, 1, used, { image: true });
-  const [lead] = withImage.length ? withImage : take(front, 1, used);
-  if (!lead) {
+  const [leadOriginal] = withImage.length ? withImage : take(front, 1, used);
+  if (!leadOriginal) {
     return (
       <div className="mx-auto max-w-[84rem] px-4 py-24 text-center sm:px-6">
         <h1 className="headline-tight text-4xl">{dict.site.name}</h1>
@@ -48,20 +51,40 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
     );
   }
 
-  const strip = take(front, 3, used);
-  const shownAbove = [lead.id, ...strip.map((a) => a.id)];
-  const live = top.slice(0, 16).map(toLite);
-  const trending = pickTrending(wire(all).filter((a) => !used.has(a.id)), 5);
-  trending.forEach((a) => used.add(a.id));
+  const stripPicks = take(front, 3, used);
+  const shownAbove = [leadOriginal.id, ...stripPicks.map((a) => a.id)];
+  const trendingPicks = pickTrending(wire(all).filter((a) => !used.has(a.id)), 5);
+  trendingPicks.forEach((a) => used.add(a.id));
 
-  const news = take(ownFirst(sections.news), BENTO_SIZE, used, { image: true });
-  const sports = takeWithLead(ownFirst(sections.sports), 6, used);
-  const entertainment = take(ownFirst(sections.entertainment), 6, used, { image: true });
+  const newsPicks = take(ownFirst(sections.news), BENTO_SIZE, used, { image: true });
+  const sportsPicks = takeWithLead(ownFirst(sections.sports), 6, used);
+  const entertainmentPicks = take(ownFirst(sections.entertainment), 6, used, { image: true });
   // Digital Play is picked before Technology: both draw on the same tech feeds,
   // and the gaming stories belong in the gaming band.
-  const digitalPlay = take(ownFirst(sections["digital-play"]), 6, used, { image: true });
-  const technology = take(ownFirst(sections.technology), TECH_SIZE, used, { image: true });
-  const latest = all.slice(0, 80).map(toFeedItem);
+  const digitalPlayPicks = take(ownFirst(sections["digital-play"]), 6, used, { image: true });
+  const technologyPicks = take(ownFirst(sections.technology), TECH_SIZE, used, { image: true });
+
+  const [[lead], shown] = await Promise.all([
+    // The lead is the one card that also shows a summary.
+    localizeStories([leadOriginal], lang),
+    localizeGroups(
+      {
+        strip: stripPicks,
+        trending: trendingPicks,
+        news: newsPicks,
+        sports: sportsPicks,
+        entertainment: entertainmentPicks,
+        digitalPlay: digitalPlayPicks,
+        technology: technologyPicks,
+        live: top.slice(0, 16),
+        latest: all.slice(0, 80),
+      },
+      lang,
+    ),
+  ]);
+  const { strip, trending, news, sports, entertainment, digitalPlay, technology } = shown;
+  const live = shown.live.map(toLite);
+  const latest = shown.latest.map(toFeedItem);
 
   const categoryLabels = Object.fromEntries(CATEGORIES.map((c) => [c, dict.categories[c].label])) as Record<Category, string>;
   const base = siteUrl();

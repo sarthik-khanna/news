@@ -4,7 +4,7 @@
  * (bg-background, text-muted-foreground, the radius scale...) never reach the
  * public site. Token set: shadcn/ui neutral dark theme
  * (https://ui.shadcn.com/docs/theming), with the primary colour and chart
- * colours tuned to Panj Darya's palette.
+ * colours tuned to Taran Updates's palette.
  */
 @import "../globals.css";
 @import "tw-animate-css";

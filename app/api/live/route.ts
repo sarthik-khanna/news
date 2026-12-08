@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isLocale } from "@/lib/i18n";
 import { getBreaking } from "@/lib/news";
+import { localizeHeadlines } from "@/lib/translate/articles";
 
 export async function GET(request: NextRequest) {
   const lang = request.nextUrl.searchParams.get("lang") ?? "en";
@@ -9,7 +10,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const items = await getBreaking(lang, 20);
+    const items = await localizeHeadlines(await getBreaking(20), lang);
     const data = items.map(({ id, slug, title, source, publishedAt, category }) => ({ id, slug, title, source, publishedAt, category }));
     return NextResponse.json(
       { success: true, data, meta: { total: data.length, updatedAt: new Date().toISOString() } },

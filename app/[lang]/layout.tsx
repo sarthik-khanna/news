@@ -8,6 +8,7 @@ import { fontVariables } from "@/lib/fonts";
 import { siteUrl } from "@/lib/format";
 import { localePath, getDictionary, INTL_LOCALE, isLocale, LOCALES } from "@/lib/i18n";
 import { getBreaking } from "@/lib/news";
+import { localizeHeadlines } from "@/lib/translate/articles";
 
 export const revalidate = 300;
 // No `dynamicParams = false` here: child segments inherit it, and it would turn
@@ -56,7 +57,7 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const dict = getDictionary(lang);
-  const breaking = await getBreaking(lang, 12);
+  const breaking = await localizeHeadlines(await getBreaking(12), lang);
   const tickerItems = breaking.map(({ id, slug, title, source, publishedAt, category }) => ({ id, slug, title, source, publishedAt, category }));
 
   return (

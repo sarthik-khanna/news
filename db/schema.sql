@@ -1,4 +1,4 @@
--- Panj Darya database schema (Neon Postgres). Safe to run more than once.
+-- Taran Updates database schema (Neon Postgres). Safe to run more than once.
 
 -- People allowed to sign in to /admin and publish.
 CREATE TABLE IF NOT EXISTS admins (
@@ -34,6 +34,16 @@ CREATE TABLE IF NOT EXISTS media (
   mime       text NOT NULL,
   bytes      bytea NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Hindi and Punjabi text translated from the English originals, so each piece
+-- is translated once. Safe to empty: it fills again as pages are read.
+CREATE TABLE IF NOT EXISTS translations (
+  lang        text NOT NULL CHECK (lang IN ('hi', 'pa')),
+  source_hash char(40) NOT NULL,
+  text        text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (lang, source_hash)
 );
 
 -- One-time setup steps already done (e.g. importing the old file store), so

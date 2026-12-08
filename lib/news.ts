@@ -1,10 +1,16 @@
-import { CATEGORIES, type Category, type Locale } from "./i18n";
+import { CATEGORIES, DEFAULT_LOCALE, type Category } from "./i18n";
 import { FEEDS, type FeedKey, type FeedSource } from "./feeds";
 import { mergeArticles, parseFeed } from "./parse";
 import { isDatabaseConfigured } from "./db";
 import { postToArticle } from "./newsroom/article";
 import { listPosts } from "./newsroom/store";
 import type { Article } from "./types";
+
+/**
+ * Every story on the site is an English one: from the feeds or from an English
+ * newsroom post. The Hindi and Punjabi editions are these same stories,
+ * translated for display by lib/translate.
+ */
 
 /** Seconds between feed refreshes (also used as the pages' ISR window). */
 export const FEED_REVALIDATE_SECONDS = 300;
@@ -17,14 +23,14 @@ const RETRY_TTL_MS = 30_000;
 const ARCHIVE_LIMIT = 4000;
 
 const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36 PanjDaryaReader/1.0";
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36 TaranUpdatesReader/1.0";
 
 interface FeedResult {
   ok: boolean;
   items: Article[];
 }
 
-async function fetchFeed(feed: FeedSource, lang: Locale, key: FeedKey): Promise<FeedResult> {
+async function fetchFeed(feed: FeedSource, key: FeedKey): Promise<FeedResult> {
   try {
     const res = await fetch(feed.url, {
       headers: { "user-agent": USER_AGENT, accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8" },
@@ -33,13 +39,13 @@ async function fetchFeed(feed: FeedSource, lang: Locale, key: FeedKey): Promise<
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const xml = await res.text();
-    const parsed = parseFeed(xml, { lang, category: key === "top" ? null : key, source: feed.source, limit: feed.limit });
+    const parsed = parseFeed(xml, { lang: DEFAULT_LOCALE, category: key === "top" ? null : key, source: feed.source, limit: feed.limit });
     const { only } = feed;
     const items = only ? parsed.filter((a) => only.test(`${a.title} ${a.summary} ${a.link}`)) : parsed;
     return { ok: true, items };
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : String(error);
-    console.warn(`[news] feed failed (${lang}/${key}) ${feed.url}: ${reason}`);
+    console.warn(`[news] feed failed (${key}) ${feed.url}: ${reason}`);
     return { ok: false, items: [] };
   }
 }
@@ -73,32 +79,27 @@ function memo(key: string, load: () => Promise<Loaded>): Promise<Article[]> {
   return value;
 }
 
-/** Bounded per-language archive of every story seen (insertion-ordered, oldest evicted first). */
-const archive = new Map<Locale, Map<string, Article>>();
+/** Bounded archive of every story seen (insertion-ordered, oldest evicted first). */
+const archive = new Map<string, Article>();
 
-function remember(lang: Locale, articles: Article[]) {
-  let store = archive.get(lang);
-  if (!store) {
-    store = new Map();
-    archive.set(lang, store);
-  }
+function remember(articles: Article[]) {
   for (const a of articles) {
-    store.delete(a.id);
-    store.set(a.id, a);
+    archive.delete(a.id);
+    archive.set(a.id, a);
   }
-  while (store.size > ARCHIVE_LIMIT) {
-    const oldest = store.keys().next().value;
+  while (archive.size > ARCHIVE_LIMIT) {
+    const oldest = archive.keys().next().value;
     if (oldest === undefined) break;
-    store.delete(oldest);
+    archive.delete(oldest);
   }
 }
 
 /** Stories from the outside feeds only (memoised). */
-function getFeedSection(lang: Locale, key: FeedKey): Promise<Article[]> {
-  return memo(`${lang}:${key}`, async () => {
-    const results = await Promise.all(FEEDS[lang][key].map((feed) => fetchFeed(feed, lang, key)));
+function getFeedSection(key: FeedKey): Promise<Article[]> {
+  return memo(key, async () => {
+    const results = await Promise.all(FEEDS[key].map((feed) => fetchFeed(feed, key)));
     const articles = preferFresh(mergeArticles(results.map((r) => withPhotos(r.items)), 80));
-    remember(lang, articles);
+    remember(articles);
     return { articles, complete: results.every((r) => r.ok) };
   });
 }
@@ -108,20 +109,23 @@ export function withPhotos(articles: Article[]): Article[] {
   return articles.filter((a) => a.image);
 }
 
-/** Our own stories, or none while no database is configured (the site then runs on the feeds alone). */
-function ownPosts() {
-  return isDatabaseConfigured() ? listPosts() : Promise.resolve([]);
+/**
+ * Our own stories, or none while no database is configured (the site then runs
+ * on the feeds alone). Only English posts reach readers; see the note at the top.
+ */
+async function ownPosts() {
+  if (!isDatabaseConfigured()) return [];
+  return (await listPosts()).filter((p) => p.lang === DEFAULT_LOCALE);
 }
 
 /**
- * Stories published from our own newsroom for one language, newest first.
+ * Stories published from our own newsroom, newest first.
  * Read on every call (outside the feed memo) so a new story shows up at once.
  * A broken store must not take the feeds down with it, so errors are logged and skipped.
  */
-export async function getNewsroomArticles(lang: Locale): Promise<Article[]> {
+export async function getNewsroomArticles(): Promise<Article[]> {
   try {
-    const posts = await ownPosts();
-    return posts.filter((p) => p.lang === lang).map(postToArticle);
+    return (await ownPosts()).map(postToArticle);
   } catch (error: unknown) {
     console.error("[newsroom] could not read stories", error);
     return [];
@@ -134,8 +138,8 @@ function withNewsroom(own: Article[], feed: Article[]): Article[] {
 }
 
 /** One section (or "top") with our own stories mixed in by time. */
-export async function getSection(lang: Locale, key: FeedKey): Promise<Article[]> {
-  const [feed, own] = await Promise.all([getFeedSection(lang, key), getNewsroomArticles(lang)]);
+export async function getSection(key: FeedKey): Promise<Article[]> {
+  const [feed, own] = await Promise.all([getFeedSection(key), getNewsroomArticles()]);
   return withNewsroom(key === "top" ? own : own.filter((a) => a.category === key), feed);
 }
 
@@ -150,26 +154,26 @@ export function preferFresh(articles: Article[], now = Date.now()): Article[] {
 
 export type SectionMap = Record<Category, Article[]>;
 
-export async function getAllSections(lang: Locale): Promise<SectionMap> {
-  const lists = await Promise.all(CATEGORIES.map((c) => getSection(lang, c)));
+export async function getAllSections(): Promise<SectionMap> {
+  const lists = await Promise.all(CATEGORIES.map((c) => getSection(c)));
   return Object.fromEntries(CATEGORIES.map((c, i) => [c, lists[i]])) as SectionMap;
 }
 
-/** Every story we know for a language, section feeds first so their category wins. */
-export async function getAllArticles(lang: Locale): Promise<Article[]> {
+/** Every story we know, section feeds first so their category wins. */
+export async function getAllArticles(): Promise<Article[]> {
   const [feed, own] = await Promise.all([
-    memo(`${lang}:all`, async () => {
-      const lists = await Promise.all([...CATEGORIES.map((c) => getFeedSection(lang, c)), getFeedSection(lang, "top")]);
+    memo("all", async () => {
+      const lists = await Promise.all([...CATEGORIES.map((c) => getFeedSection(c)), getFeedSection("top")]);
       return { articles: mergeArticles(lists, 1000), complete: true };
     }),
-    getNewsroomArticles(lang),
+    getNewsroomArticles(),
   ]);
   return withNewsroom(own, feed);
 }
 
 export class FeedsUnavailableError extends Error {
-  constructor(lang: Locale) {
-    super(`No feeds could be loaded for ${lang}`);
+  constructor() {
+    super("No feeds could be loaded");
     this.name = "FeedsUnavailableError";
   }
 }
@@ -179,20 +183,20 @@ export class FeedsUnavailableError extends Error {
  * earlier. Throws (rather than returning null) when no feed loaded at all, so
  * ISR keeps serving the last good page instead of caching a 404.
  */
-export async function getArticle(lang: Locale, id: string): Promise<Article | null> {
+export async function getArticle(id: string): Promise<Article | null> {
   // Read the store directly: if it fails, throw so ISR keeps the last good page instead of caching a 404.
-  const post = (await ownPosts()).find((p) => p.id === id && p.lang === lang);
+  const post = (await ownPosts()).find((p) => p.id === id);
   if (post) return postToArticle(post);
-  const all = await getAllArticles(lang);
-  const found = all.find((a) => a.id === id) ?? archive.get(lang)?.get(id) ?? null;
-  if (!found && !all.length) throw new FeedsUnavailableError(lang);
+  const all = await getAllArticles();
+  const found = all.find((a) => a.id === id) ?? archive.get(id) ?? null;
+  if (!found && !all.length) throw new FeedsUnavailableError();
   return found;
 }
 
 /** Breaking/live list: the top-stories feeds, newest first. */
-export async function getBreaking(lang: Locale, count = 20): Promise<Article[]> {
-  const top = await getSection(lang, "top");
+export async function getBreaking(count = 20): Promise<Article[]> {
+  const top = await getSection("top");
   if (top.length) return top.slice(0, count);
-  const all = await getAllArticles(lang);
+  const all = await getAllArticles();
   return all.slice(0, count);
 }

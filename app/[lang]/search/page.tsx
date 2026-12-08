@@ -7,6 +7,9 @@ import { StoryRow } from "@/components/news/stories";
 import { localePath, CATEGORIES, fill, getDictionary, INTL_LOCALE, isCategory, isLocale, type Category } from "@/lib/i18n";
 import { getAllArticles } from "@/lib/news";
 import { searchArticles } from "@/lib/rank";
+import { translateQuery } from "@/lib/translate";
+import { localizeHeadlines } from "@/lib/translate/articles";
+import type { Article } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const MAX_QUERY = 100;
@@ -14,6 +17,15 @@ const MAX_RESULTS = 60;
 
 function readParam(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value ?? "").trim().slice(0, MAX_QUERY);
+}
+
+/** Devanagari or Gurmukhi letters: the search was typed in Hindi or Punjabi. */
+const INDIC = /[ऀ-ॿ਀-੿]/;
+
+/** Search the English stories, translating a Hindi or Punjabi query first. */
+async function searchStories(stories: Article[], query: string): Promise<Article[]> {
+  const english = INDIC.test(query) ? await translateQuery(query) : null;
+  return searchArticles(stories, english ?? query, null);
 }
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/search">): Promise<Metadata> {
@@ -38,8 +50,8 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
   const cat: Category | null = isCategory(rawCat) ? rawCat : null;
 
   // One search pass; section counts and the filtered list both derive from it.
-  const matches = q ? searchArticles(await getAllArticles(lang), q, null) : [];
-  const results = (cat ? matches.filter((a) => a.category === cat) : matches).slice(0, MAX_RESULTS);
+  const matches = q ? await searchStories(await getAllArticles(), q) : [];
+  const results = await localizeHeadlines((cat ? matches.filter((a) => a.category === cat) : matches).slice(0, MAX_RESULTS), lang);
   const counts = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
   matches.forEach((a) => (counts[a.category] += 1));
 

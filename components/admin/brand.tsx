@@ -21,7 +21,7 @@ export function AdminBrand({ size = "md", className, nameClassName }: AdminBrand
       >
         <RiverMark className={cn(large ? "h-8 [&>span]:w-1.5" : "h-4 [&>span]:w-[3px]")} />
       </span>
-      <span className={cn("headline-tight text-white", large ? "text-6xl leading-none" : "text-xl", nameClassName)}>Panj Darya</span>
+      <span className={cn("headline-tight text-white", large ? "text-6xl leading-none" : "text-xl", nameClassName)}>Taran Updates</span>
     </span>
   );
 }

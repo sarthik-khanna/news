@@ -33,20 +33,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
   ]);
 
-  const stories = await Promise.all(
-    LOCALES.map(async (lang) =>
-      (await getAllArticles(lang)).slice(0, STORIES_PER_LANGUAGE).map((a) => {
-        const image = absoluteImage(a.image);
-        return {
-          url: `${base}${articlePath(lang, a.slug)}`,
-          lastModified: new Date(a.publishedAt),
-          changeFrequency: "daily" as const,
-          priority: 0.6,
-          images: image ? [image] : undefined,
-        };
-      }),
-    ),
+  // The same stories, at the same slugs, in every language, so nothing needs translating here.
+  const latest = (await getAllArticles()).slice(0, STORIES_PER_LANGUAGE);
+  const stories = LOCALES.flatMap((lang) =>
+    latest.map((a) => {
+      const image = absoluteImage(a.image);
+      return {
+        url: `${base}${articlePath(lang, a.slug)}`,
+        lastModified: new Date(a.publishedAt),
+        changeFrequency: "daily" as const,
+        priority: 0.6,
+        images: image ? [image] : undefined,
+      };
+    }),
   );
 
-  return [...sections, ...stories.flat()];
+  return [...sections, ...stories];
 }

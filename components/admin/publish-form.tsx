@@ -7,7 +7,7 @@ import { publishStory } from "@/app/admin/actions";
 import { NewsImage } from "@/components/news/client-bits";
 import { Input, Textarea } from "@/components/ui/input";
 import { BottomGradient, Label } from "@/components/ui/label";
-import { CATEGORIES, fill, LANGUAGE_NAMES, LOCALES, type Category, type Locale } from "@/lib/i18n";
+import { CATEGORIES, fill, type Category } from "@/lib/i18n";
 import { INITIAL_PUBLISH_STATE, type PublishState } from "@/lib/newsroom/form-state";
 import { LIMITS, MAX_IMAGE_BYTES, type PostField } from "@/lib/newsroom/schema";
 import type { NewsroomStrings } from "@/lib/newsroom/strings";
@@ -67,7 +67,6 @@ const pill =
   "block cursor-pointer rounded-lg border border-white/10 bg-zinc-900 px-4 py-2 text-sm font-medium text-neutral-300 transition hover:border-white/30 peer-checked:border-sky-400 peer-checked:bg-sky-500/15 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-sky-400";
 
 function StoryForm({ strings, categoryLabels, siteName, state, pending, onSubmit }: StoryFormProps) {
-  const [lang, setLang] = useState<Locale>("en");
   const [category, setCategory] = useState<Category | "">("");
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
@@ -108,21 +107,6 @@ function StoryForm({ strings, categoryLabels, siteName, state, pending, onSubmit
   return (
     <div className="grid gap-8 lg:grid-cols-12">
       <form onSubmit={submit} noValidate className="space-y-7 rounded-2xl border border-white/10 bg-neutral-900/60 p-5 sm:p-7 lg:col-span-7" aria-busy={pending}>
-        <fieldset aria-describedby={describe("lang")}>
-          <legend className="text-sm font-medium text-white">{strings.storyLanguage}</legend>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {LOCALES.map((code) => (
-              <label key={code} className="relative">
-                <input type="radio" name="lang" value={code} checked={lang === code} onChange={() => setLang(code)} className="peer sr-only" />
-                <span lang={code} className={pill}>
-                  {LANGUAGE_NAMES[code].native}
-                </span>
-              </label>
-            ))}
-          </div>
-          <FieldError id="lang" show={invalid.lang} strings={strings} />
-        </fieldset>
-
         <fieldset aria-describedby={describe("category")}>
           <legend className="text-sm font-medium text-white">{strings.section}</legend>
           <div className={cn("mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4", invalid.category && "rounded-lg ring-2 ring-red-500 ring-offset-4 ring-offset-neutral-900")}>
@@ -143,7 +127,7 @@ function StoryForm({ strings, categoryLabels, siteName, state, pending, onSubmit
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={LIMITS.title.max}
-            lang={lang}
+            lang="en"
             aria-invalid={invalid.title}
             aria-describedby={describe("title")}
             className="h-11 text-base"
@@ -158,7 +142,7 @@ function StoryForm({ strings, categoryLabels, siteName, state, pending, onSubmit
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             maxLength={LIMITS.summary.max}
-            lang={lang}
+            lang="en"
             aria-invalid={invalid.summary}
             aria-describedby={describe("summary", true)}
           />
@@ -170,7 +154,7 @@ function StoryForm({ strings, categoryLabels, siteName, state, pending, onSubmit
             name="body"
             rows={12}
             maxLength={LIMITS.body.max}
-            lang={lang}
+            lang="en"
             aria-invalid={invalid.body}
             aria-describedby={describe("body", true)}
           />
@@ -237,7 +221,7 @@ function StoryForm({ strings, categoryLabels, siteName, state, pending, onSubmit
         <div className="lg:sticky lg:top-24">
           <p className="text-sm font-medium text-white">{strings.preview}</p>
           <p className="text-xs text-neutral-500">{strings.previewNote}</p>
-          <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-black p-3" lang={lang}>
+          <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-black p-3" lang="en">
             <NewsImage key={previewSrc ?? "none"} src={previewSrc} alt="" source={siteName} className="aspect-[16/10] rounded-xl" />
             <div className="p-2">
               <p className="mt-3 text-xs font-semibold tracking-wide text-sky-400 uppercase">{category ? categoryLabels[category] : strings.chooseSection}</p>

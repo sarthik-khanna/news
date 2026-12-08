@@ -18,11 +18,9 @@ interface NavLabels {
   categories: Record<Category, string>;
 }
 
-/** Path for the same page in another language; story pages fall back to that edition's front page. */
+/** Path for the same page in another language. Stories keep their slug, so this is the same story, translated. */
 export function switchLocalePath(pathname: string, target: Locale): string {
-  const { rest } = splitLocalePath(pathname);
-  if (rest.startsWith("/news/")) return localePath(target);
-  return localePath(target, rest);
+  return localePath(target, splitLocalePath(pathname).rest);
 }
 
 /**
@@ -40,10 +38,14 @@ function rememberLocale(lang: Locale) {
   document.cookie = `NEXT_LOCALE=${lang}; path=/; max-age=31536000; samesite=lax`;
 }
 
-/** A link to another edition's front page that also remembers the choice. */
+/**
+ * A link to this page in another language that also remembers the choice.
+ * Not prefetched: that would translate every page whether or not anyone asks.
+ */
 export function LanguageLink({ code, className }: { code: Locale; className?: string }) {
+  const pathname = usePathname() ?? "";
   return (
-    <Link href={localePath(code)} hrefLang={code} lang={code} onClick={() => rememberLocale(code)} className={className}>
+    <Link href={switchLocalePath(pathname, code)} prefetch={false} hrefLang={code} lang={code} onClick={() => rememberLocale(code)} className={className}>
       {LANGUAGE_NAMES[code].native}
     </Link>
   );
@@ -59,6 +61,7 @@ export function LanguageSwitcher({ lang, label, tone = "dark" }: { lang: Locale;
           <Link
             key={code}
             href={switchLocalePath(pathname, code)}
+            prefetch={false}
             hrefLang={code}
             lang={code}
             aria-current={active ? "true" : undefined}

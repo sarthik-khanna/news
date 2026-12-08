@@ -45,7 +45,7 @@ export function AdminSidebar({ email, counts, categoryLabels }: AdminSidebarProp
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild className="hover:bg-transparent">
-              <Link href="/admin" onClick={closeOnMobile} aria-label="Panj Darya admin: overview">
+              <Link href="/admin" onClick={closeOnMobile} aria-label="Taran Updates admin: overview">
                 <AdminBrand className="gap-3" nameClassName="text-lg group-data-[collapsible=icon]:hidden" />
               </Link>
             </SidebarMenuButton>

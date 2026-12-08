@@ -9,6 +9,7 @@ import { decoyHash, verifyPassword } from "@/lib/admin/password";
 import { findAdminByEmail } from "@/lib/admin/repository";
 import { adminConfigured, clientAddress, currentAdmin, endSession, startSession } from "@/lib/admin/session";
 import { articlePath } from "@/lib/format";
+import { DEFAULT_LOCALE } from "@/lib/i18n";
 import { postToArticle } from "@/lib/newsroom/article";
 import type { PublishState, SignInState } from "@/lib/newsroom/form-state";
 import { detectImageType, MAX_IMAGE_BYTES, parsePostInput, type PostField } from "@/lib/newsroom/schema";
@@ -82,7 +83,8 @@ export async function publishStory(prev: PublishState, formData: FormData): Prom
   if (!(await currentAdmin())) return { status: "error", version, message: "signedOut", fields: {} };
 
   const parsed = parsePostInput({
-    lang: text(formData, "lang"),
+    // Stories are written in English; the Hindi and Punjabi editions translate them.
+    lang: DEFAULT_LOCALE,
     category: text(formData, "category"),
     title: text(formData, "title"),
     summary: text(formData, "summary"),

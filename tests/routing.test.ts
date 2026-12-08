@@ -39,9 +39,10 @@ describe("switchLocalePath", () => {
     expect(switchLocalePath("/pa", "en")).toBe("/");
   });
 
-  it("sends story pages to the other edition's front page", () => {
-    expect(switchLocalePath("/news/story-abcdef0123", "hi")).toBe("/hi");
-    expect(switchLocalePath("/hi/news/story-abcdef0123", "en")).toBe("/");
+  it("keeps the same story when switching language", () => {
+    expect(switchLocalePath("/news/story-abcdef0123", "hi")).toBe("/hi/news/story-abcdef0123");
+    expect(switchLocalePath("/en/news/story-abcdef0123", "pa")).toBe("/pa/news/story-abcdef0123");
+    expect(switchLocalePath("/hi/news/story-abcdef0123", "en")).toBe("/news/story-abcdef0123");
   });
 });
 

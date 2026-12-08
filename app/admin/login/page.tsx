@@ -50,7 +50,7 @@ export default async function LoginPage() {
           )}
 
           <p className="mt-10 text-center text-xs text-neutral-500">
-            © Panj Darya ·{" "}
+            © Taran Updates ·{" "}
             <Link href="/" className="hover:text-neutral-300">
               Back to the site
             </Link>

@@ -1,6 +1,7 @@
 import { articlePath, siteUrl } from "@/lib/format";
 import { localePath, getDictionary, INTL_LOCALE, isLocale, LOCALES } from "@/lib/i18n";
 import { getAllArticles } from "@/lib/news";
+import { localizeStories } from "@/lib/translate/articles";
 
 export const revalidate = 300;
 export const dynamicParams = false;
@@ -19,7 +20,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/[lang]/r
   if (!isLocale(lang)) return new Response("Not found", { status: 404 });
   const dict = getDictionary(lang);
   const base = siteUrl();
-  const items = (await getAllArticles(lang)).slice(0, 50);
+  const items = await localizeStories((await getAllArticles()).slice(0, 50), lang);
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">

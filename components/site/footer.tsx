@@ -50,7 +50,7 @@ export function Footer({ lang, dict }: { lang: Locale; dict: Dictionary }) {
           <h2 className="headline text-lg text-mustard">{dict.ui.sourcesTitle}</h2>
           <p className="mt-4 text-sm text-white/65">{dict.ui.sourcesNote}</p>
           <ul className="mt-3 flex flex-wrap gap-2">
-            {publishersFor(lang).map((name) => (
+            {publishersFor().map((name) => (
               <li key={name} className="border border-white/20 px-2.5 py-1 text-[0.8125rem] text-white/85">
                 {name}
               </li>

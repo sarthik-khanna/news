@@ -16,7 +16,6 @@ export interface NewsroomStrings {
   wrongCredentials: string;
   tooManyAttempts: string;
   signOut: string;
-  storyLanguage: string;
   section: string;
   chooseSection: string;
   headline: string;
@@ -51,7 +50,7 @@ export interface NewsroomStrings {
 const en: NewsroomStrings = {
   navLink: "Publish news",
   title: "Newsroom",
-  intro: "Write a story, choose its section and publish it. It goes straight to the front page and its section.",
+  intro: "Write a story in English, choose its section and publish it. It goes straight to the front page and its section, and the Hindi and Punjabi editions translate it automatically.",
   notConfigured: "Publishing is switched off on this server. Set DATABASE_URL and SESSION_SECRET (32+ characters) in .env.local, run pnpm db:setup and restart.",
   signInTitle: "Sign in",
   signInNote: "Welcome back! Please sign in to continue.",
@@ -62,7 +61,6 @@ const en: NewsroomStrings = {
   wrongCredentials: "That email and password don't match. Check them and try again.",
   tooManyAttempts: "Too many attempts. Wait {minutes} minutes and try again.",
   signOut: "Sign out",
-  storyLanguage: "Story language",
   section: "Section",
   chooseSection: "Choose a section",
   headline: "Headline",
@@ -119,7 +117,6 @@ const hi: NewsroomStrings = {
   wrongCredentials: "ईमेल और पासवर्ड मेल नहीं खाते। जाँचकर दोबारा कोशिश करें।",
   tooManyAttempts: "बहुत ज़्यादा कोशिशें हो गईं। {minutes} मिनट बाद दोबारा कोशिश करें।",
   signOut: "साइन आउट",
-  storyLanguage: "ख़बर की भाषा",
   section: "सेक्शन",
   chooseSection: "सेक्शन चुनें",
   headline: "शीर्षक",
@@ -176,7 +173,6 @@ const pa: NewsroomStrings = {
   wrongCredentials: "ਈਮੇਲ ਅਤੇ ਪਾਸਵਰਡ ਮੇਲ ਨਹੀਂ ਖਾਂਦੇ। ਜਾਂਚ ਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   tooManyAttempts: "ਬਹੁਤ ਜ਼ਿਆਦਾ ਕੋਸ਼ਿਸ਼ਾਂ ਹੋ ਗਈਆਂ। {minutes} ਮਿੰਟ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   signOut: "ਸਾਈਨ ਆਊਟ",
-  storyLanguage: "ਖ਼ਬਰ ਦੀ ਭਾਸ਼ਾ",
   section: "ਸੈਕਸ਼ਨ",
   chooseSection: "ਸੈਕਸ਼ਨ ਚੁਣੋ",
   headline: "ਸਿਰਲੇਖ",

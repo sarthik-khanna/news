@@ -9,6 +9,7 @@ import { StoryRow, StoryTile } from "@/components/news/stories";
 import { articlePath, formatDate, siteUrl } from "@/lib/format";
 import { localePath, fill, getDictionary, INTL_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { getAllArticles, getArticle, getSection } from "@/lib/news";
+import { localizeGroups, localizeStories } from "@/lib/translate/articles";
 import { absoluteImage } from "@/lib/newsroom/article";
 import { idFromSlug } from "@/lib/parse";
 import { relatedTo } from "@/lib/rank";
@@ -21,12 +22,15 @@ export function generateStaticParams() {
   return [];
 }
 
-async function load(lang: string, slug: string): Promise<{ lang: Locale; article: Article } | null> {
+/** The story in the reader's language, plus the English original it came from. */
+async function load(lang: string, slug: string): Promise<{ lang: Locale; article: Article; original: Article } | null> {
   if (!isLocale(lang)) return null;
   const id = idFromSlug(slug);
   if (!id) return null;
-  const article = await getArticle(lang, id);
-  return article ? { lang, article } : null;
+  const original = await getArticle(id);
+  if (!original) return null;
+  const [article] = await localizeStories([original], lang);
+  return { lang, article, original };
 }
 
 /** "The Indian Express" → "IE", "BBC Punjabi" → "BP". */
@@ -72,14 +76,21 @@ export default async function StoryPage({ params }: PageProps<"/[lang]/news/[slu
   const { lang: rawLang, slug } = await params;
   const found = await load(rawLang, slug);
   if (!found) notFound();
-  const { lang, article } = found;
+  const { lang, article, original } = found;
   const dict = getDictionary(lang);
   const category = dict.categories[article.category];
 
-  const [all, sectionList] = await Promise.all([getAllArticles(lang), getSection(lang, article.category)]);
-  const related = relatedTo(article, all, 4);
-  const relatedIds = new Set(related.map((a) => a.id));
-  const moreInSection = sectionList.filter((a) => a.id !== article.id && !relatedIds.has(a.id)).slice(0, 6);
+  // Related stories are matched on the English headlines, then translated.
+  const [all, sectionList] = await Promise.all([getAllArticles(), getSection(original.category)]);
+  const relatedPicks = relatedTo(original, all, 4);
+  const relatedIds = new Set(relatedPicks.map((a) => a.id));
+  const { related, moreInSection } = await localizeGroups(
+    {
+      related: relatedPicks,
+      moreInSection: sectionList.filter((a) => a.id !== original.id && !relatedIds.has(a.id)).slice(0, 6),
+    },
+    lang,
+  );
 
   const base = siteUrl();
   const url = `${base}${articlePath(lang, article.slug)}`;
@@ -150,6 +161,8 @@ export default async function StoryPage({ params }: PageProps<"/[lang]/news/[slu
                 </div>
               </div>
             </div>
+            {/* Left out when translation failed and the page is still in English. */}
+            {article.title === original.title ? null : <p className="mt-3 text-sm text-slate">{dict.ui.translatedNote}</p>}
           </header>
 
           {article.image ? (

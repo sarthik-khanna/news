@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Panj Darya — News from the land of five rivers",
-    short_name: "Panj Darya",
+    name: "Taran Updates — News from the land of five rivers",
+    short_name: "Taran Updates",
     description: "Live news from Punjab, India and the world in English, Hindi and Punjabi.",
     start_url: "/",
     display: "standalone",

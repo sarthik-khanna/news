@@ -6,7 +6,7 @@ import { siteUrl } from "@/lib/format";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: "Admin | Panj Darya", template: "%s | Panj Darya admin" },
+  title: { default: "Admin | Taran Updates", template: "%s | Taran Updates admin" },
   robots: { index: false, follow: false },
 };
 

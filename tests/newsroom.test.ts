@@ -50,7 +50,7 @@ vi.mock("../lib/db", () => ({
 import { AttemptLimiter, createSessionToken, readSessionToken, SESSION_TTL_MS, sessionKey, verifySessionToken } from "../lib/admin/auth";
 import { hashPassword, verifyPassword } from "../lib/admin/password";
 import { normalizeEmail } from "../lib/admin/repository";
-import { getArticle } from "../lib/news";
+import { getArticle, getNewsroomArticles } from "../lib/news";
 import { postToArticle } from "../lib/newsroom/article";
 import { cleanText, detectImageType, parsePostInput, type PostInput } from "../lib/newsroom/schema";
 import { createPost, deletePost, listPosts, readUpload, saveUpload } from "../lib/newsroom/store";
@@ -253,11 +253,21 @@ describe("newsroom store", () => {
     const post = await createPost(input(), "https://example.com/bus.jpg");
     const article = postToArticle(post);
     expect(article).toMatchObject({ id: post.id, lang: "pa", category: "news", origin: "newsroom", author: "Harpreet Kaur" });
-    expect(article.source).toBe("ਪੰਜ ਦਰਿਆ");
+    expect(article.source).toBe("ਤਰਨ ਅੱਪਡੇਟਸ");
     expect(idFromSlug(article.slug)).toBe(post.id);
     expect(article.link).toContain(`/pa/news/`);
+  });
 
-    // Found straight from the database, without waiting on any outside feed.
-    expect((await getArticle("pa", post.id))?.title).toBe(post.title);
+  it("serves an English story to readers straight from the database", async () => {
+    const post = await createPost(input({ lang: "en" }));
+    // Found without waiting on any outside feed.
+    expect((await getArticle(post.id))?.title).toBe(post.title);
+  });
+
+  it("shows readers only English posts, since Hindi and Punjabi are translations of them", async () => {
+    await createPost(input({ lang: "pa" }));
+    await createPost(input({ lang: "hi" }));
+    const english = await createPost(input({ lang: "en" }));
+    expect((await getNewsroomArticles()).map((a) => a.id)).toEqual([english.id]);
   });
 });

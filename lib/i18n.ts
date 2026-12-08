@@ -97,12 +97,14 @@ export interface Dictionary {
     notFoundBody: string;
     backHome: string;
     published: string;
+    /** Shown on Hindi and Punjabi story pages. */
+    translatedNote: string;
   };
 }
 
 const en: Dictionary = {
   site: {
-    name: "Panj Darya",
+    name: "Taran Updates",
     tagline: "News from the land of five rivers",
     description:
       "Live news from Punjab, India and the world in English, Hindi and Punjabi — news, sports, entertainment, technology and digital play, updated through the day.",
@@ -153,9 +155,9 @@ const en: Dictionary = {
     by: "By {author}",
     sections: "Sections",
     languages: "Read in",
-    aboutTitle: "About Panj Darya",
+    aboutTitle: "About Taran Updates",
     about:
-      "Panj Darya gathers the day’s reporting from trusted Indian and international newsrooms into one front page, in the three languages Punjab reads in. Every story links back to the newsroom that reported it.",
+      "Taran Updates gathers the day’s reporting from trusted Indian and international newsrooms into one front page, in the three languages Punjab reads in. Every story links back to the newsroom that reported it.",
     sourcesTitle: "Our sources",
     sourcesNote: "Headlines and summaries come from the public news feeds of these publishers.",
     rights: "Stories and images belong to their publishers.",
@@ -163,12 +165,13 @@ const en: Dictionary = {
     notFoundBody: "News feeds rotate every few hours, so older links can expire. Search for the story or head back to the front page.",
     backHome: "Go to the front page",
     published: "Published",
+    translatedNote: "Machine translation of an English report.",
   },
 };
 
 const hi: Dictionary = {
   site: {
-    name: "पंज दरिया",
+    name: "तरन अपडेट्स",
     tagline: "पाँच दरियाओं की धरती से खबरें",
     description:
       "पंजाब, देश और दुनिया की ताज़ा खबरें हिन्दी, पंजाबी और अंग्रेज़ी में — खबरें, खेल, मनोरंजन, टेक्नोलॉजी और डिजिटल प्ले, दिन भर अपडेट।",
@@ -201,7 +204,7 @@ const hi: Dictionary = {
     noResults: "“{q}” से जुड़ी कोई खबर नहीं मिली। छोटा शब्द आज़माएँ या दूसरा सेक्शन चुनें।",
     searchPrompt: "आज की खबरों में खोजने के लिए कोई नाम, जगह या विषय लिखें।",
     readFull: "{source} पर पूरी खबर पढ़ें",
-    summaryNote: "आप प्रकाशक का सार पढ़ रहे हैं। तस्वीरों और वीडियो के साथ पूरी खबर {source} पर है।",
+    summaryNote: "आप प्रकाशक का सार पढ़ रहे हैं। तस्वीरों और वीडियो के साथ पूरी खबर अंग्रेज़ी में {source} पर है।",
     related: "संबंधित खबरें",
     moreFrom: "{category} की और खबरें",
     source: "स्रोत",
@@ -219,22 +222,23 @@ const hi: Dictionary = {
     by: "{author}",
     sections: "सेक्शन",
     languages: "इसमें पढ़ें",
-    aboutTitle: "पंज दरिया के बारे में",
+    aboutTitle: "तरन अपडेट्स के बारे में",
     about:
-      "पंज दरिया भरोसेमंद भारतीय और अंतरराष्ट्रीय न्यूज़रूम की खबरें एक पन्ने पर लाता है — उन तीन भाषाओं में जिनमें पंजाब पढ़ता है। हर खबर उसे रिपोर्ट करने वाले न्यूज़रूम से जुड़ी है।",
+      "तरन अपडेट्स भरोसेमंद भारतीय और अंतरराष्ट्रीय न्यूज़रूम की खबरें एक पन्ने पर लाता है — उन तीन भाषाओं में जिनमें पंजाब पढ़ता है। हर खबर उसे रिपोर्ट करने वाले न्यूज़रूम से जुड़ी है।",
     sourcesTitle: "हमारे स्रोत",
-    sourcesNote: "सुर्खियाँ और सार इन प्रकाशकों की सार्वजनिक न्यूज़ फ़ीड से आते हैं।",
+    sourcesNote: "सुर्खियाँ और सार इन प्रकाशकों की अंग्रेज़ी न्यूज़ फ़ीड से आते हैं और मशीन द्वारा अनुवादित होते हैं।",
     rights: "खबरें और तस्वीरें उनके प्रकाशकों की हैं।",
     notFoundTitle: "यह खबर अब फ़ीड में नहीं है",
     notFoundBody: "न्यूज़ फ़ीड कुछ घंटों में बदल जाती हैं, इसलिए पुराने लिंक हट सकते हैं। खबर खोजें या पहले पन्ने पर लौटें।",
     backHome: "पहले पन्ने पर जाएँ",
     published: "प्रकाशित",
+    translatedNote: "यह खबर अंग्रेज़ी से मशीन द्वारा अनुवादित है।",
   },
 };
 
 const pa: Dictionary = {
   site: {
-    name: "ਪੰਜ ਦਰਿਆ",
+    name: "ਤਰਨ ਅੱਪਡੇਟਸ",
     tagline: "ਪੰਜ ਦਰਿਆਵਾਂ ਦੀ ਧਰਤੀ ਤੋਂ ਖ਼ਬਰਾਂ",
     description:
       "ਪੰਜਾਬ, ਦੇਸ਼ ਅਤੇ ਦੁਨੀਆ ਦੀਆਂ ਤਾਜ਼ਾ ਖ਼ਬਰਾਂ ਪੰਜਾਬੀ, ਹਿੰਦੀ ਅਤੇ ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ — ਖ਼ਬਰਾਂ, ਖੇਡਾਂ, ਮਨੋਰੰਜਨ, ਤਕਨਾਲੋਜੀ ਅਤੇ ਡਿਜੀਟਲ ਪਲੇ, ਸਾਰਾ ਦਿਨ ਅੱਪਡੇਟ।",
@@ -267,7 +271,7 @@ const pa: Dictionary = {
     noResults: "“{q}” ਨਾਲ ਜੁੜੀ ਕੋਈ ਖ਼ਬਰ ਨਹੀਂ ਮਿਲੀ। ਛੋਟਾ ਸ਼ਬਦ ਵਰਤੋ ਜਾਂ ਹੋਰ ਸੈਕਸ਼ਨ ਚੁਣੋ।",
     searchPrompt: "ਅੱਜ ਦੀਆਂ ਖ਼ਬਰਾਂ ਵਿੱਚ ਖੋਜਣ ਲਈ ਕੋਈ ਨਾਂ, ਥਾਂ ਜਾਂ ਵਿਸ਼ਾ ਲਿਖੋ।",
     readFull: "{source} 'ਤੇ ਪੂਰੀ ਖ਼ਬਰ ਪੜ੍ਹੋ",
-    summaryNote: "ਤੁਸੀਂ ਪ੍ਰਕਾਸ਼ਕ ਦਾ ਸਾਰ ਪੜ੍ਹ ਰਹੇ ਹੋ। ਤਸਵੀਰਾਂ ਅਤੇ ਵੀਡੀਓ ਸਮੇਤ ਪੂਰੀ ਖ਼ਬਰ {source} 'ਤੇ ਹੈ।",
+    summaryNote: "ਤੁਸੀਂ ਪ੍ਰਕਾਸ਼ਕ ਦਾ ਸਾਰ ਪੜ੍ਹ ਰਹੇ ਹੋ। ਤਸਵੀਰਾਂ ਅਤੇ ਵੀਡੀਓ ਸਮੇਤ ਪੂਰੀ ਖ਼ਬਰ ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ {source} 'ਤੇ ਹੈ।",
     related: "ਸਬੰਧਤ ਖ਼ਬਰਾਂ",
     moreFrom: "{category} ਦੀਆਂ ਹੋਰ ਖ਼ਬਰਾਂ",
     source: "ਸਰੋਤ",
@@ -285,16 +289,17 @@ const pa: Dictionary = {
     by: "{author}",
     sections: "ਸੈਕਸ਼ਨ",
     languages: "ਇਸ ਵਿੱਚ ਪੜ੍ਹੋ",
-    aboutTitle: "ਪੰਜ ਦਰਿਆ ਬਾਰੇ",
+    aboutTitle: "ਤਰਨ ਅੱਪਡੇਟਸ ਬਾਰੇ",
     about:
-      "ਪੰਜ ਦਰਿਆ ਭਰੋਸੇਯੋਗ ਭਾਰਤੀ ਅਤੇ ਕੌਮਾਂਤਰੀ ਨਿਊਜ਼ਰੂਮਾਂ ਦੀਆਂ ਖ਼ਬਰਾਂ ਇੱਕ ਪੰਨੇ 'ਤੇ ਲਿਆਉਂਦਾ ਹੈ — ਉਨ੍ਹਾਂ ਤਿੰਨ ਭਾਸ਼ਾਵਾਂ ਵਿੱਚ ਜਿਨ੍ਹਾਂ ਵਿੱਚ ਪੰਜਾਬ ਪੜ੍ਹਦਾ ਹੈ। ਹਰ ਖ਼ਬਰ ਉਸ ਨੂੰ ਰਿਪੋਰਟ ਕਰਨ ਵਾਲੇ ਨਿਊਜ਼ਰੂਮ ਨਾਲ ਜੁੜੀ ਹੈ।",
+      "ਤਰਨ ਅੱਪਡੇਟਸ ਭਰੋਸੇਯੋਗ ਭਾਰਤੀ ਅਤੇ ਕੌਮਾਂਤਰੀ ਨਿਊਜ਼ਰੂਮਾਂ ਦੀਆਂ ਖ਼ਬਰਾਂ ਇੱਕ ਪੰਨੇ 'ਤੇ ਲਿਆਉਂਦਾ ਹੈ — ਉਨ੍ਹਾਂ ਤਿੰਨ ਭਾਸ਼ਾਵਾਂ ਵਿੱਚ ਜਿਨ੍ਹਾਂ ਵਿੱਚ ਪੰਜਾਬ ਪੜ੍ਹਦਾ ਹੈ। ਹਰ ਖ਼ਬਰ ਉਸ ਨੂੰ ਰਿਪੋਰਟ ਕਰਨ ਵਾਲੇ ਨਿਊਜ਼ਰੂਮ ਨਾਲ ਜੁੜੀ ਹੈ।",
     sourcesTitle: "ਸਾਡੇ ਸਰੋਤ",
-    sourcesNote: "ਸੁਰਖ਼ੀਆਂ ਅਤੇ ਸਾਰ ਇਨ੍ਹਾਂ ਪ੍ਰਕਾਸ਼ਕਾਂ ਦੀਆਂ ਜਨਤਕ ਨਿਊਜ਼ ਫ਼ੀਡਾਂ ਤੋਂ ਆਉਂਦੇ ਹਨ।",
+    sourcesNote: "ਸੁਰਖ਼ੀਆਂ ਅਤੇ ਸਾਰ ਇਨ੍ਹਾਂ ਪ੍ਰਕਾਸ਼ਕਾਂ ਦੀਆਂ ਅੰਗਰੇਜ਼ੀ ਨਿਊਜ਼ ਫ਼ੀਡਾਂ ਤੋਂ ਆਉਂਦੇ ਹਨ ਅਤੇ ਮਸ਼ੀਨ ਰਾਹੀਂ ਅਨੁਵਾਦ ਕੀਤੇ ਜਾਂਦੇ ਹਨ।",
     rights: "ਖ਼ਬਰਾਂ ਅਤੇ ਤਸਵੀਰਾਂ ਉਨ੍ਹਾਂ ਦੇ ਪ੍ਰਕਾਸ਼ਕਾਂ ਦੀਆਂ ਹਨ।",
     notFoundTitle: "ਇਹ ਖ਼ਬਰ ਹੁਣ ਫ਼ੀਡ ਵਿੱਚ ਨਹੀਂ ਹੈ",
     notFoundBody: "ਨਿਊਜ਼ ਫ਼ੀਡਾਂ ਕੁਝ ਘੰਟਿਆਂ ਵਿੱਚ ਬਦਲ ਜਾਂਦੀਆਂ ਹਨ, ਇਸ ਲਈ ਪੁਰਾਣੇ ਲਿੰਕ ਹਟ ਸਕਦੇ ਹਨ। ਖ਼ਬਰ ਖੋਜੋ ਜਾਂ ਮੁੱਖ ਪੰਨੇ 'ਤੇ ਜਾਓ।",
     backHome: "ਮੁੱਖ ਪੰਨੇ 'ਤੇ ਜਾਓ",
     published: "ਪ੍ਰਕਾਸ਼ਿਤ",
+    translatedNote: "ਇਹ ਖ਼ਬਰ ਅੰਗਰੇਜ਼ੀ ਤੋਂ ਮਸ਼ੀਨ ਰਾਹੀਂ ਅਨੁਵਾਦ ਕੀਤੀ ਗਈ ਹੈ।",
   },
 };
 
