@@ -20,3 +20,11 @@ export const CATEGORY_ICONS: Record<Category, LucideIcon> = {
 export function storiesHref(section?: Category): string {
   return section ? `/admin/stories?section=${section}` : "/admin/stories";
 }
+
+/** The dashboard page that edits one story. */
+export function editHref(id: string): string {
+  return `/admin/stories/${id}/edit`;
+}
+
+/** Matches the edit page's path, which has the story's id in it. */
+export const EDIT_PAGE = /^\/admin\/stories\/[^/]+\/edit$/;

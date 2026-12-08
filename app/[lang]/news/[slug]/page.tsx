@@ -7,10 +7,12 @@ import { JsonLd } from "@/components/news/json-ld";
 import { Kicker, RiverMark } from "@/components/news/primitives";
 import { StoryRow, StoryTile } from "@/components/news/stories";
 import { articlePath, formatDate, siteUrl } from "@/lib/format";
-import { localePath, fill, getDictionary, INTL_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { localePath, fill, getDictionary, INTL_LOCALE, isLocale, LOCALES, type Locale } from "@/lib/i18n";
 import { getAllArticles, getArticle, getSection } from "@/lib/news";
-import { localizeGroups, localizeStories } from "@/lib/translate/articles";
+import { localizeGroups, localizeHeadlines, localizeStories } from "@/lib/translate/articles";
 import { absoluteImage } from "@/lib/newsroom/article";
+import { ogLocale, storyMeta, type MetaOverrides, type StoryMeta } from "@/lib/newsroom/meta";
+import { metaOverridesFor } from "@/lib/newsroom/meta-store";
 import { idFromSlug } from "@/lib/parse";
 import { relatedTo } from "@/lib/rank";
 import type { Article } from "@/lib/types";
@@ -22,15 +24,26 @@ export function generateStaticParams() {
   return [];
 }
 
-/** The story in the reader's language, plus the English original it came from. */
-async function load(lang: string, slug: string): Promise<{ lang: Locale; article: Article; original: Article } | null> {
+interface Loaded {
+  lang: Locale;
+  article: Article;
+  original: Article;
+  /** Title and description for <head>, with any text the admin wrote for this edition. */
+  meta: StoryMeta;
+}
+
+/** The story in the reader's language, plus the original as written (English for feed stories). */
+async function load(lang: string, slug: string): Promise<Loaded | null> {
   if (!isLocale(lang)) return null;
   const id = idFromSlug(slug);
   if (!id) return null;
   const original = await getArticle(id);
   if (!original) return null;
-  const [article] = await localizeStories([original], lang);
-  return { lang, article, original };
+  const [[article], custom] = await Promise.all([
+    localizeStories([original], lang),
+    original.origin === "newsroom" ? metaOverridesFor(original.id) : Promise.resolve<MetaOverrides>({}),
+  ]);
+  return { lang, article, original, meta: storyMeta(article, custom[lang]) };
 }
 
 /** "The Indian Express" → "IE", "BBC Punjabi" → "BP". */
@@ -43,32 +56,32 @@ function initials(source: string): string {
     .toUpperCase();
 }
 
-function description(article: Article): string {
-  const text = article.summary || article.title;
-  return text.length > 180 ? `${text.slice(0, 177).trimEnd()}…` : text;
-}
-
 export async function generateMetadata({ params }: PageProps<"/[lang]/news/[slug]">): Promise<Metadata> {
   const { lang, slug } = await params;
   const found = await load(lang, slug);
   if (!found) return { title: "404", robots: { index: false } };
-  const { article } = found;
-  const path = articlePath(found.lang, article.slug);
+  const { article, meta } = found;
+  const dict = getDictionary(found.lang);
+  const author = article.author ?? article.source;
   return {
-    title: article.title,
-    description: description(article),
-    alternates: { canonical: path },
-    authors: article.author ? [{ name: article.author }] : [{ name: article.source }],
+    title: meta.title,
+    description: meta.description,
+    alternates: { canonical: meta.path, languages: meta.alternates },
+    authors: [{ name: author }],
     openGraph: {
       type: "article",
-      title: article.title,
-      description: description(article),
-      url: path,
+      siteName: dict.site.name,
+      locale: meta.locale,
+      alternateLocale: LOCALES.filter((l) => l !== found.lang).map(ogLocale),
+      title: meta.title,
+      description: meta.description,
+      url: meta.path,
       publishedTime: article.publishedAt,
-      section: getDictionary(found.lang).categories[article.category].label,
-      images: article.image ? [{ url: article.image }] : undefined,
+      authors: [author],
+      section: dict.categories[article.category].label,
+      images: article.image ? [{ url: article.image, alt: meta.title }] : undefined,
     },
-    twitter: { card: article.image ? "summary_large_image" : "summary", title: article.title, description: description(article), images: article.image ? [article.image] : undefined },
+    twitter: { card: article.image ? "summary_large_image" : "summary", title: meta.title, description: meta.description, images: article.image ? [article.image] : undefined },
   };
 }
 
@@ -76,13 +89,17 @@ export default async function StoryPage({ params }: PageProps<"/[lang]/news/[slu
   const { lang: rawLang, slug } = await params;
   const found = await load(rawLang, slug);
   if (!found) notFound();
-  const { lang, article, original } = found;
+  const { lang, article, original, meta } = found;
   const dict = getDictionary(lang);
   const category = dict.categories[article.category];
 
-  // Related stories are matched on the English headlines, then translated.
-  const [all, sectionList] = await Promise.all([getAllArticles(), getSection(original.category)]);
-  const relatedPicks = relatedTo(original, all, 4);
+  // Related stories are matched on English headlines (most stories are English), then translated.
+  const [all, sectionList, [english]] = await Promise.all([
+    getAllArticles(),
+    getSection(original.category),
+    lang === "en" ? [article] : localizeHeadlines([original], "en"),
+  ]);
+  const relatedPicks = relatedTo(english, all, 4);
   const relatedIds = new Set(relatedPicks.map((a) => a.id));
   const { related, moreInSection } = await localizeGroups(
     {
@@ -111,7 +128,7 @@ export default async function StoryPage({ params }: PageProps<"/[lang]/news/[slu
           "@context": "https://schema.org",
           "@type": "NewsArticle",
           headline: article.title.slice(0, 110),
-          description: description(article),
+          description: meta.description,
           image: image ? [image] : undefined,
           datePublished: article.publishedAt,
           dateModified: article.publishedAt,
@@ -161,8 +178,10 @@ export default async function StoryPage({ params }: PageProps<"/[lang]/news/[slu
                 </div>
               </div>
             </div>
-            {/* Left out when translation failed and the page is still in English. */}
-            {article.title === original.title ? null : <p className="mt-3 text-sm text-slate">{dict.ui.translatedNote}</p>}
+            {/* Left out on the story's own edition, and when translation failed and the page is still in the original language. */}
+            {article.title === original.title ? null : (
+              <p className="mt-3 text-sm text-slate">{fill(dict.ui.translatedNote, { language: dict.ui.writtenIn[original.lang] })}</p>
+            )}
           </header>
 
           {article.image ? (

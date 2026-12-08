@@ -273,6 +273,44 @@ describe("localizing articles", () => {
     expect(punjabi.link).toContain("/pa/news/rain-in-ludhiana-abcdef0123");
   });
 
+  const punjabiPost: Article = {
+    ...story,
+    id: "fedcba9876",
+    slug: "ਲੁਧਿਆਣਾ-ਵਿੱਚ-ਮੀਂਹ-fedcba9876",
+    lang: "pa",
+    title: "ਲੁਧਿਆਣਾ ਵਿੱਚ ਮੀਂਹ",
+    summary: "ਸ਼ਾਮ ਤੱਕ ਭਾਰੀ ਮੀਂਹ ਦੀ ਸੰਭਾਵਨਾ ਹੈ।",
+    body: "ਪੂਰੀ ਖ਼ਬਰ।",
+    source: "ਤਰਨ ਅੱਪਡੇਟਸ",
+    origin: "newsroom",
+  };
+
+  it("shows a Punjabi post as written on the Punjabi page", async () => {
+    const { localizeStories, localizeHeadlines } = await load();
+    expect(await localizeStories([punjabiPost], "pa")).toEqual([punjabiPost]);
+    expect((await localizeHeadlines([punjabiPost], "pa"))[0].summary).toBe(punjabiPost.summary);
+    expect(google).not.toHaveBeenCalled();
+  });
+
+  it("translates a Punjabi post into English and Hindi, from Punjabi", async () => {
+    const { localizeStories } = await load();
+    const [english] = await localizeStories([punjabiPost], "en");
+    const [hindi] = await localizeStories([punjabiPost], "hi");
+    expect(english).toMatchObject({ lang: "en", title: "en:ਲੁਧਿਆਣਾ ਵਿੱਚ ਮੀਂਹ", body: "en:ਪੂਰੀ ਖ਼ਬਰ।", source: "Taran Updates", slug: punjabiPost.slug });
+    expect(english.link).toContain(`/news/${encodeURIComponent(punjabiPost.slug)}`);
+    expect(english.link).not.toContain("/pa/");
+    expect(hindi).toMatchObject({ lang: "hi", title: "hi:ਲੁਧਿਆਣਾ ਵਿੱਚ ਮੀਂਹ" });
+    // Gurmukhi is sent with the source language left to Google, never as English.
+    expect(google.mock.calls.every(([url]) => new URL(url).searchParams.get("sl") === "auto")).toBe(true);
+  });
+
+  it("translates only the stories not already in the page's language", async () => {
+    const { localizeHeadlines } = await load();
+    const out = await localizeHeadlines([story, punjabiPost], "en");
+    expect(out.map((a) => a.title)).toEqual(["Rain in Ludhiana", "en:ਲੁਧਿਆਣਾ ਵਿੱਚ ਮੀਂਹ"]);
+    expect(sentTexts()).toEqual(["ਲੁਧਿਆਣਾ ਵਿੱਚ ਮੀਂਹ"]);
+  });
+
   it("returns named lists in the same shape, translating shared stories once", async () => {
     const { localizeGroups } = await load();
     const other = { ...story, id: "0123abcdef", title: "Second story" };

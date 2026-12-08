@@ -16,6 +16,8 @@ export interface NewsroomStrings {
   wrongCredentials: string;
   tooManyAttempts: string;
   signOut: string;
+  language: string;
+  languageHint: string;
   section: string;
   chooseSection: string;
   headline: string;
@@ -32,6 +34,31 @@ export interface NewsroomStrings {
   publishing: string;
   published: string;
   openStory: string;
+  edit: string;
+  editTitle: string;
+  editIntro: string;
+  save: string;
+  saving: string;
+  /** Has a {title} placeholder. */
+  saved: string;
+  currentPhoto: string;
+  removePhoto: string;
+  /** Shown after publishing: the story's title and description in each edition. */
+  metasTitle: string;
+  metasNote: string;
+  metaOriginal: string;
+  metaPending: string;
+  /** The edit page's form for custom search and share text. */
+  metaEdit: string;
+  metaEditTitle: string;
+  metaEditIntro: string;
+  metaTitleLabel: string;
+  metaDescriptionLabel: string;
+  metaCustom: string;
+  metaSave: string;
+  metaSaving: string;
+  metaSaved: string;
+  metaTooLong: string;
   preview: string;
   previewEmpty: string;
   previewNote: string;
@@ -44,13 +71,13 @@ export interface NewsroomStrings {
   cancel: string;
   deleting: string;
   deleteFailed: string;
-  errors: Record<PostField | "invalid" | "saveFailed" | "signedOut", string>;
+  errors: Record<PostField | "invalid" | "saveFailed" | "signedOut" | "missing", string>;
 }
 
 const en: NewsroomStrings = {
   navLink: "Publish news",
   title: "Newsroom",
-  intro: "Write a story in English, choose its section and publish it. It goes straight to the front page and its section, and the Hindi and Punjabi editions translate it automatically.",
+  intro: "Write a story in English, Hindi or Punjabi, choose its section and publish it. It goes straight to the front page and its section in all three editions; the other two languages get a machine translation.",
   notConfigured: "Publishing is switched off on this server. Set DATABASE_URL and SESSION_SECRET (32+ characters) in .env.local, run pnpm db:setup and restart.",
   signInTitle: "Sign in",
   signInNote: "Welcome back! Please sign in to continue.",
@@ -61,6 +88,8 @@ const en: NewsroomStrings = {
   wrongCredentials: "That email and password don't match. Check them and try again.",
   tooManyAttempts: "Too many attempts. Wait {minutes} minutes and try again.",
   signOut: "Sign out",
+  language: "Written in",
+  languageHint: "The other two editions show a machine translation.",
   section: "Section",
   chooseSection: "Choose a section",
   headline: "Headline",
@@ -77,6 +106,28 @@ const en: NewsroomStrings = {
   publishing: "Publishing…",
   published: "Published. “{title}” is now live on the front page.",
   openStory: "Open the story",
+  edit: "Edit",
+  editTitle: "Edit story",
+  editIntro: "Change anything and save. The story keeps its place and publish time, and the other editions are translated again.",
+  save: "Save changes",
+  saving: "Saving…",
+  saved: "Saved. “{title}” is updated on the site.",
+  currentPhoto: "Current photo. Choose a new one or paste a link to replace it.",
+  removePhoto: "Remove the photo",
+  metasTitle: "How it appears in search and when shared",
+  metasNote: "The title and description each edition gives search engines and social apps.",
+  metaOriginal: "As written",
+  metaPending: "Not translated yet: this edition shows the original until the translator answers.",
+  metaEdit: "Edit search and share text",
+  metaEditTitle: "Search and share text",
+  metaEditIntro: "The title and description each edition gives search engines and social apps. Leave a field empty to use the automatic text, shown in grey. Your text stays when you edit the story.",
+  metaTitleLabel: "Title",
+  metaDescriptionLabel: "Description",
+  metaCustom: "Custom",
+  metaSave: "Save search and share text",
+  metaSaving: "Saving…",
+  metaSaved: "Saved. Each edition now uses this text.",
+  metaTooLong: "Too long: keep titles to 120 and descriptions to 300 characters.",
   preview: "How it will look",
   previewEmpty: "Your headline appears here",
   previewNote: "Front-page card",
@@ -100,13 +151,14 @@ const en: NewsroomStrings = {
     invalid: "The story was not published. Fix the marked fields and try again.",
     saveFailed: "The story could not be saved. Try again in a moment.",
     signedOut: "Your sign-in has ended. Sign in again to publish.",
+    missing: "This story no longer exists. It may have been deleted.",
   },
 };
 
 const hi: NewsroomStrings = {
   navLink: "ख़बर प्रकाशित करें",
   title: "न्यूज़रूम",
-  intro: "ख़बर लिखें, उसका सेक्शन चुनें और प्रकाशित करें। ख़बर सीधे पहले पन्ने और अपने सेक्शन में दिखेगी।",
+  intro: "ख़बर अंग्रेज़ी, हिंदी या पंजाबी में लिखें, उसका सेक्शन चुनें और प्रकाशित करें। ख़बर तीनों संस्करणों के पहले पन्ने और अपने सेक्शन में दिखेगी; बाक़ी दो भाषाओं में मशीन अनुवाद दिखेगा।",
   notConfigured: "इस सर्वर पर प्रकाशन बंद है। .env.local में DATABASE_URL और SESSION_SECRET (32+ अक्षर) सेट करें, pnpm db:setup चलाएँ और सर्वर दोबारा चलाएँ।",
   signInTitle: "साइन इन",
   signInNote: "फिर से स्वागत है! जारी रखने के लिए साइन इन करें।",
@@ -117,6 +169,8 @@ const hi: NewsroomStrings = {
   wrongCredentials: "ईमेल और पासवर्ड मेल नहीं खाते। जाँचकर दोबारा कोशिश करें।",
   tooManyAttempts: "बहुत ज़्यादा कोशिशें हो गईं। {minutes} मिनट बाद दोबारा कोशिश करें।",
   signOut: "साइन आउट",
+  language: "किस भाषा में लिखी है",
+  languageHint: "बाक़ी दो संस्करणों में मशीन अनुवाद दिखेगा।",
   section: "सेक्शन",
   chooseSection: "सेक्शन चुनें",
   headline: "शीर्षक",
@@ -133,6 +187,28 @@ const hi: NewsroomStrings = {
   publishing: "प्रकाशित हो रही है…",
   published: "प्रकाशित। “{title}” अब पहले पन्ने पर है।",
   openStory: "ख़बर खोलें",
+  edit: "बदलें",
+  editTitle: "ख़बर बदलें",
+  editIntro: "जो बदलना है बदलें और सहेजें। ख़बर की जगह और प्रकाशन समय वही रहेगा, और बाक़ी संस्करणों का अनुवाद फिर से होगा।",
+  save: "बदलाव सहेजें",
+  saving: "सहेजा जा रहा है…",
+  saved: "सहेजा गया। “{title}” साइट पर अपडेट हो गई।",
+  currentPhoto: "मौजूदा फ़ोटो। बदलने के लिए नई फ़ोटो चुनें या लिंक डालें।",
+  removePhoto: "फ़ोटो हटाएँ",
+  metasTitle: "सर्च और शेयर में ऐसी दिखेगी",
+  metasNote: "हर संस्करण सर्च इंजन और सोशल ऐप्स को यही शीर्षक और विवरण देता है।",
+  metaOriginal: "मूल",
+  metaPending: "अभी अनुवाद नहीं हुआ: अनुवाद मिलने तक यह संस्करण मूल ख़बर दिखाएगा।",
+  metaEdit: "सर्च और शेयर का टेक्स्ट बदलें",
+  metaEditTitle: "सर्च और शेयर का टेक्स्ट",
+  metaEditIntro: "हर संस्करण सर्च इंजन और सोशल ऐप्स को यही शीर्षक और विवरण देता है। अपने-आप बना टेक्स्ट (धूसर) रखने के लिए खाना ख़ाली छोड़ें। ख़बर बदलने पर भी आपका टेक्स्ट बना रहेगा।",
+  metaTitleLabel: "शीर्षक",
+  metaDescriptionLabel: "विवरण",
+  metaCustom: "आपका टेक्स्ट",
+  metaSave: "सर्च और शेयर का टेक्स्ट सहेजें",
+  metaSaving: "सहेजा जा रहा है…",
+  metaSaved: "सहेजा गया। हर संस्करण अब यही टेक्स्ट दिखाएगा।",
+  metaTooLong: "बहुत लंबा: शीर्षक 120 और विवरण 300 अक्षरों तक रखें।",
   preview: "ऐसी दिखेगी",
   previewEmpty: "आपका शीर्षक यहाँ दिखेगा",
   previewNote: "पहले पन्ने का कार्ड",
@@ -156,13 +232,14 @@ const hi: NewsroomStrings = {
     invalid: "ख़बर प्रकाशित नहीं हुई। चिह्नित खाने ठीक करके दोबारा कोशिश करें।",
     saveFailed: "ख़बर सहेजी नहीं जा सकी। थोड़ी देर बाद दोबारा कोशिश करें।",
     signedOut: "आपका साइन-इन ख़त्म हो गया। प्रकाशित करने के लिए फिर से साइन इन करें।",
+    missing: "यह ख़बर अब मौजूद नहीं है। शायद इसे हटा दिया गया है।",
   },
 };
 
 const pa: NewsroomStrings = {
   navLink: "ਖ਼ਬਰ ਪ੍ਰਕਾਸ਼ਿਤ ਕਰੋ",
   title: "ਨਿਊਜ਼ਰੂਮ",
-  intro: "ਖ਼ਬਰ ਲਿਖੋ, ਉਸਦਾ ਸੈਕਸ਼ਨ ਚੁਣੋ ਅਤੇ ਪ੍ਰਕਾਸ਼ਿਤ ਕਰੋ। ਖ਼ਬਰ ਸਿੱਧੀ ਪਹਿਲੇ ਪੰਨੇ ਅਤੇ ਆਪਣੇ ਸੈਕਸ਼ਨ ਵਿੱਚ ਦਿਖੇਗੀ।",
+  intro: "ਖ਼ਬਰ ਅੰਗਰੇਜ਼ੀ, ਹਿੰਦੀ ਜਾਂ ਪੰਜਾਬੀ ਵਿੱਚ ਲਿਖੋ, ਉਸਦਾ ਸੈਕਸ਼ਨ ਚੁਣੋ ਅਤੇ ਪ੍ਰਕਾਸ਼ਿਤ ਕਰੋ। ਖ਼ਬਰ ਤਿੰਨਾਂ ਸੰਸਕਰਣਾਂ ਦੇ ਪਹਿਲੇ ਪੰਨੇ ਅਤੇ ਆਪਣੇ ਸੈਕਸ਼ਨ ਵਿੱਚ ਦਿਖੇਗੀ; ਬਾਕੀ ਦੋ ਭਾਸ਼ਾਵਾਂ ਵਿੱਚ ਮਸ਼ੀਨੀ ਅਨੁਵਾਦ ਦਿਖੇਗਾ।",
   notConfigured: "ਇਸ ਸਰਵਰ 'ਤੇ ਪ੍ਰਕਾਸ਼ਨ ਬੰਦ ਹੈ। .env.local ਵਿੱਚ DATABASE_URL ਅਤੇ SESSION_SECRET (32+ ਅੱਖਰ) ਸੈੱਟ ਕਰੋ, pnpm db:setup ਚਲਾਓ ਅਤੇ ਸਰਵਰ ਮੁੜ ਚਲਾਓ।",
   signInTitle: "ਸਾਈਨ ਇਨ",
   signInNote: "ਜੀ ਆਇਆਂ ਨੂੰ! ਜਾਰੀ ਰੱਖਣ ਲਈ ਸਾਈਨ ਇਨ ਕਰੋ।",
@@ -173,6 +250,8 @@ const pa: NewsroomStrings = {
   wrongCredentials: "ਈਮੇਲ ਅਤੇ ਪਾਸਵਰਡ ਮੇਲ ਨਹੀਂ ਖਾਂਦੇ। ਜਾਂਚ ਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   tooManyAttempts: "ਬਹੁਤ ਜ਼ਿਆਦਾ ਕੋਸ਼ਿਸ਼ਾਂ ਹੋ ਗਈਆਂ। {minutes} ਮਿੰਟ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   signOut: "ਸਾਈਨ ਆਊਟ",
+  language: "ਕਿਸ ਭਾਸ਼ਾ ਵਿੱਚ ਲਿਖੀ ਹੈ",
+  languageHint: "ਬਾਕੀ ਦੋ ਸੰਸਕਰਣਾਂ ਵਿੱਚ ਮਸ਼ੀਨੀ ਅਨੁਵਾਦ ਦਿਖੇਗਾ।",
   section: "ਸੈਕਸ਼ਨ",
   chooseSection: "ਸੈਕਸ਼ਨ ਚੁਣੋ",
   headline: "ਸਿਰਲੇਖ",
@@ -189,6 +268,28 @@ const pa: NewsroomStrings = {
   publishing: "ਪ੍ਰਕਾਸ਼ਿਤ ਹੋ ਰਹੀ ਹੈ…",
   published: "ਪ੍ਰਕਾਸ਼ਿਤ। “{title}” ਹੁਣ ਪਹਿਲੇ ਪੰਨੇ 'ਤੇ ਹੈ।",
   openStory: "ਖ਼ਬਰ ਖੋਲ੍ਹੋ",
+  edit: "ਬਦਲੋ",
+  editTitle: "ਖ਼ਬਰ ਬਦਲੋ",
+  editIntro: "ਜੋ ਬਦਲਣਾ ਹੈ ਬਦਲੋ ਅਤੇ ਸੰਭਾਲੋ। ਖ਼ਬਰ ਦੀ ਥਾਂ ਅਤੇ ਪ੍ਰਕਾਸ਼ਨ ਸਮਾਂ ਉਹੀ ਰਹੇਗਾ, ਅਤੇ ਬਾਕੀ ਸੰਸਕਰਣਾਂ ਦਾ ਅਨੁਵਾਦ ਮੁੜ ਹੋਵੇਗਾ।",
+  save: "ਬਦਲਾਅ ਸੰਭਾਲੋ",
+  saving: "ਸੰਭਾਲਿਆ ਜਾ ਰਿਹਾ ਹੈ…",
+  saved: "ਸੰਭਾਲਿਆ ਗਿਆ। “{title}” ਸਾਈਟ 'ਤੇ ਅੱਪਡੇਟ ਹੋ ਗਈ।",
+  currentPhoto: "ਮੌਜੂਦਾ ਫ਼ੋਟੋ। ਬਦਲਣ ਲਈ ਨਵੀਂ ਫ਼ੋਟੋ ਚੁਣੋ ਜਾਂ ਲਿੰਕ ਪਾਓ।",
+  removePhoto: "ਫ਼ੋਟੋ ਹਟਾਓ",
+  metasTitle: "ਸਰਚ ਅਤੇ ਸ਼ੇਅਰ ਵਿੱਚ ਇੰਝ ਦਿਖੇਗੀ",
+  metasNote: "ਹਰ ਸੰਸਕਰਣ ਸਰਚ ਇੰਜਣਾਂ ਅਤੇ ਸੋਸ਼ਲ ਐਪਾਂ ਨੂੰ ਇਹੀ ਸਿਰਲੇਖ ਅਤੇ ਵੇਰਵਾ ਦਿੰਦਾ ਹੈ।",
+  metaOriginal: "ਮੂਲ",
+  metaPending: "ਹਾਲੇ ਅਨੁਵਾਦ ਨਹੀਂ ਹੋਇਆ: ਅਨੁਵਾਦ ਮਿਲਣ ਤੱਕ ਇਹ ਸੰਸਕਰਣ ਮੂਲ ਖ਼ਬਰ ਦਿਖਾਏਗਾ।",
+  metaEdit: "ਸਰਚ ਅਤੇ ਸ਼ੇਅਰ ਦਾ ਟੈਕਸਟ ਬਦਲੋ",
+  metaEditTitle: "ਸਰਚ ਅਤੇ ਸ਼ੇਅਰ ਦਾ ਟੈਕਸਟ",
+  metaEditIntro: "ਹਰ ਸੰਸਕਰਣ ਸਰਚ ਇੰਜਣਾਂ ਅਤੇ ਸੋਸ਼ਲ ਐਪਾਂ ਨੂੰ ਇਹੀ ਸਿਰਲੇਖ ਅਤੇ ਵੇਰਵਾ ਦਿੰਦਾ ਹੈ। ਆਪਣੇ-ਆਪ ਬਣਿਆ ਟੈਕਸਟ (ਸਲੇਟੀ) ਰੱਖਣ ਲਈ ਖਾਨਾ ਖ਼ਾਲੀ ਛੱਡੋ। ਖ਼ਬਰ ਬਦਲਣ 'ਤੇ ਵੀ ਤੁਹਾਡਾ ਟੈਕਸਟ ਰਹੇਗਾ।",
+  metaTitleLabel: "ਸਿਰਲੇਖ",
+  metaDescriptionLabel: "ਵੇਰਵਾ",
+  metaCustom: "ਤੁਹਾਡਾ ਟੈਕਸਟ",
+  metaSave: "ਸਰਚ ਅਤੇ ਸ਼ੇਅਰ ਦਾ ਟੈਕਸਟ ਸੰਭਾਲੋ",
+  metaSaving: "ਸੰਭਾਲਿਆ ਜਾ ਰਿਹਾ ਹੈ…",
+  metaSaved: "ਸੰਭਾਲਿਆ ਗਿਆ। ਹਰ ਸੰਸਕਰਣ ਹੁਣ ਇਹੀ ਟੈਕਸਟ ਵਰਤੇਗਾ।",
+  metaTooLong: "ਬਹੁਤ ਲੰਮਾ: ਸਿਰਲੇਖ 120 ਅਤੇ ਵੇਰਵਾ 300 ਅੱਖਰਾਂ ਤੱਕ ਰੱਖੋ।",
   preview: "ਇੰਝ ਦਿਖੇਗੀ",
   previewEmpty: "ਤੁਹਾਡਾ ਸਿਰਲੇਖ ਇੱਥੇ ਦਿਖੇਗਾ",
   previewNote: "ਪਹਿਲੇ ਪੰਨੇ ਦਾ ਕਾਰਡ",
@@ -212,6 +313,7 @@ const pa: NewsroomStrings = {
     invalid: "ਖ਼ਬਰ ਪ੍ਰਕਾਸ਼ਿਤ ਨਹੀਂ ਹੋਈ। ਨਿਸ਼ਾਨ ਲੱਗੇ ਖਾਨੇ ਠੀਕ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
     saveFailed: "ਖ਼ਬਰ ਸੰਭਾਲੀ ਨਹੀਂ ਜਾ ਸਕੀ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
     signedOut: "ਤੁਹਾਡਾ ਸਾਈਨ-ਇਨ ਖ਼ਤਮ ਹੋ ਗਿਆ। ਪ੍ਰਕਾਸ਼ਿਤ ਕਰਨ ਲਈ ਮੁੜ ਸਾਈਨ ਇਨ ਕਰੋ।",
+    missing: "ਇਹ ਖ਼ਬਰ ਹੁਣ ਮੌਜੂਦ ਨਹੀਂ ਹੈ। ਸ਼ਾਇਦ ਇਸਨੂੰ ਹਟਾ ਦਿੱਤਾ ਗਿਆ ਹੈ।",
   },
 };
 

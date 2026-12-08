@@ -97,8 +97,10 @@ export interface Dictionary {
     notFoundBody: string;
     backHome: string;
     published: string;
-    /** Shown on Hindi and Punjabi story pages. */
+    /** Shown on a story page translated from another language; {language} is a name from `writtenIn`. */
     translatedNote: string;
+    /** Language names as they read inside `translatedNote`. */
+    writtenIn: Record<Locale, string>;
   };
 }
 
@@ -165,7 +167,8 @@ const en: Dictionary = {
     notFoundBody: "News feeds rotate every few hours, so older links can expire. Search for the story or head back to the front page.",
     backHome: "Go to the front page",
     published: "Published",
-    translatedNote: "Machine translation of an English report.",
+    translatedNote: "Machine translation of a report written in {language}.",
+    writtenIn: { en: "English", hi: "Hindi", pa: "Punjabi" },
   },
 };
 
@@ -232,7 +235,8 @@ const hi: Dictionary = {
     notFoundBody: "न्यूज़ फ़ीड कुछ घंटों में बदल जाती हैं, इसलिए पुराने लिंक हट सकते हैं। खबर खोजें या पहले पन्ने पर लौटें।",
     backHome: "पहले पन्ने पर जाएँ",
     published: "प्रकाशित",
-    translatedNote: "यह खबर अंग्रेज़ी से मशीन द्वारा अनुवादित है।",
+    translatedNote: "यह खबर {language} से मशीन द्वारा अनुवादित है।",
+    writtenIn: { en: "अंग्रेज़ी", hi: "हिंदी", pa: "पंजाबी" },
   },
 };
 
@@ -299,7 +303,8 @@ const pa: Dictionary = {
     notFoundBody: "ਨਿਊਜ਼ ਫ਼ੀਡਾਂ ਕੁਝ ਘੰਟਿਆਂ ਵਿੱਚ ਬਦਲ ਜਾਂਦੀਆਂ ਹਨ, ਇਸ ਲਈ ਪੁਰਾਣੇ ਲਿੰਕ ਹਟ ਸਕਦੇ ਹਨ। ਖ਼ਬਰ ਖੋਜੋ ਜਾਂ ਮੁੱਖ ਪੰਨੇ 'ਤੇ ਜਾਓ।",
     backHome: "ਮੁੱਖ ਪੰਨੇ 'ਤੇ ਜਾਓ",
     published: "ਪ੍ਰਕਾਸ਼ਿਤ",
-    translatedNote: "ਇਹ ਖ਼ਬਰ ਅੰਗਰੇਜ਼ੀ ਤੋਂ ਮਸ਼ੀਨ ਰਾਹੀਂ ਅਨੁਵਾਦ ਕੀਤੀ ਗਈ ਹੈ।",
+    translatedNote: "ਇਹ ਖ਼ਬਰ {language} ਤੋਂ ਮਸ਼ੀਨ ਰਾਹੀਂ ਅਨੁਵਾਦ ਕੀਤੀ ਗਈ ਹੈ।",
+    writtenIn: { en: "ਅੰਗਰੇਜ਼ੀ", hi: "ਹਿੰਦੀ", pa: "ਪੰਜਾਬੀ" },
   },
 };
 

@@ -61,6 +61,27 @@ export async function createPost(input: PostInput, image: string | null = null, 
   return toPost(rows[0]);
 }
 
+/** One story by id, read fresh (not from the cached list), or null if there is none. */
+export async function getPost(id: string): Promise<NewsroomPost | null> {
+  const rows = (await db().query(`SELECT ${POST_COLUMNS} FROM posts WHERE id = $1`, [id])) as PostRow[];
+  return rows[0] ? toPost(rows[0]) : null;
+}
+
+/**
+ * Replace a story's text, language, section and photo. Its id stays, so links
+ * to it keep working even when the headline (and so the slug) changes, and so
+ * does its publish time. Returns null if the story is gone.
+ */
+export async function updatePost(id: string, input: PostInput, image: string | null): Promise<NewsroomPost | null> {
+  const rows = (await db().query(
+    `UPDATE posts SET lang = $2, category = $3, title = $4, summary = $5, body = $6, author = $7, image = $8
+     WHERE id = $1
+     RETURNING ${POST_COLUMNS}`,
+    [id, input.lang, input.category, input.title, input.summary, input.body, input.author, image],
+  )) as PostRow[];
+  return rows[0] ? toPost(rows[0]) : null;
+}
+
 /** Remove a story and its uploaded photo. Returns the removed story, or null if there was none. */
 export async function deletePost(id: string): Promise<NewsroomPost | null> {
   const rows = (await db().query(`DELETE FROM posts WHERE id = $1 RETURNING ${POST_COLUMNS}`, [id])) as PostRow[];

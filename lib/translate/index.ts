@@ -1,14 +1,15 @@
 import { createHash } from "node:crypto";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
+import { isMostlyIndic, isWrittenIn } from "@/lib/script";
 import { requestTranslations, TranslateError } from "./google";
 import { toBatches, toSegments } from "./segments";
 import { readTranslations, writeTranslations } from "./store";
 
 /**
- * Translate English text into Hindi or Punjabi. Each piece of text is looked up
- * in memory, then in the database, and only then sent to the translator. If the
- * translator fails, the English text is returned and nothing is saved, so a
- * later visit tries again.
+ * Translate story text into English, Hindi or Punjabi. Each piece of text is
+ * looked up in memory, then in the database, and only then sent to the
+ * translator. If the translator fails, the original text is returned and
+ * nothing is saved, so a later visit tries again.
  */
 
 const MEMORY_LIMIT = 20_000;
@@ -40,7 +41,7 @@ const hashOf = (text: string) => createHash("sha1").update(text).digest("hex");
 const keyOf = (lang: Locale, text: string) => `${lang}:${text}`;
 
 /** One request with a retry. Returns null when the translator can't be used right now. */
-async function send(texts: string[], from: "en" | "auto", to: "en" | "hi" | "pa"): Promise<string[] | null> {
+async function send(texts: string[], from: "en" | "auto", to: Locale): Promise<string[] | null> {
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     if (Date.now() < pausedUntil) return null;
     try {
@@ -51,28 +52,22 @@ async function send(texts: string[], from: "en" | "auto", to: "en" | "hi" | "pa"
       // Never shorten a longer pause that another request has just set.
       pausedUntil = Math.max(pausedUntil, Date.now() + (limited ? RATE_LIMIT_PAUSE_MS : PAUSE_MS));
       const reason = error instanceof Error ? error.message : String(error);
-      console.warn(`[translate] ${to} failed, showing English for now: ${reason}`);
+      console.warn(`[translate] ${to} failed, showing the original for now: ${reason}`);
     }
   }
   return null;
 }
 
-/** Devanagari and Gurmukhi characters. */
-const INDIC = /[ऀ-ॿ਀-੿]/g;
-
-/**
- * A dashboard post can be typed in Hindi or Punjabi although it is saved as
- * English, and reading that as English gives nonsense.
+/*
+ * Hindi and Punjabi text is sent with its language left to the translator, so
+ * a post typed in one language but saved under another still reads right. A
+ * piece already in the target language's script is never sent (an English line
+ * in a Punjabi post on the English page, say).
  */
-function isMostlyIndic(text: string): boolean {
-  const letters = text.match(/\p{L}/gu)?.length ?? 0;
-  return (text.match(INDIC)?.length ?? 0) > letters / 2;
-}
 
 /** Translate pieces in batches, a few requests at a time. Failed pieces are left out. */
 async function translateFresh(lang: Locale, texts: string[]): Promise<Map<string, string>> {
   const done = new Map<string, string>();
-  if (lang === DEFAULT_LOCALE) return done;
   const queue = [
     ...toBatches(texts.filter((t) => !isMostlyIndic(t))).map((batch) => ({ from: "en" as const, batch })),
     ...toBatches(texts.filter(isMostlyIndic)).map((batch) => ({ from: "auto" as const, batch })),
@@ -112,6 +107,10 @@ async function lookup(lang: Locale, pieces: readonly string[]): Promise<Map<stri
   const mine: string[] = [];
 
   for (const text of new Set(pieces)) {
+    if (isWrittenIn(lang, text)) {
+      found.set(text, text);
+      continue;
+    }
     const hit = memory.get(keyOf(lang, text));
     if (hit !== undefined) {
       found.set(text, hit);
@@ -139,11 +138,11 @@ async function lookup(lang: Locale, pieces: readonly string[]): Promise<Map<stri
 }
 
 /**
- * Translate each text from English into `lang`, in the same order, keeping line
- * breaks. A text comes back whole in English if any part of it failed.
+ * Translate each text into `lang`, in the same order, keeping line breaks.
+ * Pieces already in `lang` are kept as written. A text comes back whole and
+ * untranslated if any part of it failed.
  */
 export async function translateTexts(texts: readonly string[], lang: Locale): Promise<string[]> {
-  if (lang === DEFAULT_LOCALE) return [...texts];
   const plans = texts.map(toSegments);
   const found = await lookup(lang, plans.flat(2));
   return texts.map((original, i) => {

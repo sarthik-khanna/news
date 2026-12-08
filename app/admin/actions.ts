@@ -9,11 +9,15 @@ import { decoyHash, verifyPassword } from "@/lib/admin/password";
 import { findAdminByEmail } from "@/lib/admin/repository";
 import { adminConfigured, clientAddress, currentAdmin, endSession, startSession } from "@/lib/admin/session";
 import { articlePath } from "@/lib/format";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
+import { LOCALES } from "@/lib/i18n";
 import { postToArticle } from "@/lib/newsroom/article";
-import type { PublishState, SignInState } from "@/lib/newsroom/form-state";
-import { detectImageType, MAX_IMAGE_BYTES, parsePostInput, type PostField } from "@/lib/newsroom/schema";
-import { createPost, deletePost, MEDIA_PREFIX, POSTS_TAG, removeUpload, saveUpload } from "@/lib/newsroom/store";
+import type { EditionMeta, MetaState, PublishState, SignInState } from "@/lib/newsroom/form-state";
+import { parseMetaForm, storyMeta } from "@/lib/newsroom/meta";
+import { metaOverridesFor, saveMetaOverrides } from "@/lib/newsroom/meta-store";
+import { localizeStories } from "@/lib/translate/articles";
+import type { Article } from "@/lib/types";
+import { detectImageType, MAX_IMAGE_BYTES, parsePostInput, type NewsroomPost, type PostField, type PostInput } from "@/lib/newsroom/schema";
+import { createPost, deletePost, getPost, MEDIA_PREFIX, POSTS_TAG, removeUpload, saveUpload, updatePost } from "@/lib/newsroom/store";
 
 const ADMIN_HOME = "/admin";
 
@@ -78,13 +82,15 @@ async function readPhoto(formData: FormData): Promise<Uint8Array | null | "inval
   return detectImageType(bytes) ? bytes : "invalid";
 }
 
-export async function publishStory(prev: PublishState, formData: FormData): Promise<PublishState> {
-  const version = prev.version;
-  if (!(await currentAdmin())) return { status: "error", version, message: "signedOut", fields: {} };
+type StoryForm =
+  | { ok: true; data: PostInput; photo: Uint8Array | null }
+  | { ok: false; fields: Partial<Record<PostField, true>> };
 
+/** The story fields shared by the publish and edit forms, checked. */
+async function readStoryForm(formData: FormData): Promise<StoryForm> {
   const parsed = parsePostInput({
-    // Stories are written in English; the Hindi and Punjabi editions translate them.
-    lang: DEFAULT_LOCALE,
+    // The language the story is written in; the other two editions translate it.
+    lang: text(formData, "lang"),
     category: text(formData, "category"),
     title: text(formData, "title"),
     summary: text(formData, "summary"),
@@ -97,17 +103,134 @@ export async function publishStory(prev: PublishState, formData: FormData): Prom
   const fields: Partial<Record<PostField, true>> = {};
   if (!parsed.ok) for (const key of Object.keys(parsed.errors) as PostField[]) fields[key] = true;
   if (photo === "invalid") fields.imageFile = true;
-  if (!parsed.ok || photo === "invalid") return { status: "error", version, message: "invalid", fields };
+  if (!parsed.ok || photo === "invalid") return { ok: false, fields };
+  return { ok: true, data: parsed.data, photo };
+}
 
-  let image: string | null = null;
+const uploadName = (image: string | null): string | null => (image?.startsWith(MEDIA_PREFIX) ? image.slice(MEDIA_PREFIX.length) : null);
+
+/** Delete a photo upload nobody uses any more. A leftover file must never turn a save into an error. */
+async function discardUpload(image: string | null): Promise<void> {
+  const name = uploadName(image);
+  if (!name) return;
   try {
-    image = photo ? await saveUpload(photo) : parsed.data.imageUrl || null;
-    const post = await createPost(parsed.data, image);
-    refreshAfterChange();
-    return { status: "success", version: version + 1, title: post.title, href: articlePath(post.lang, postToArticle(post).slug) };
+    await removeUpload(name);
+  } catch (error: unknown) {
+    console.error("[admin] could not remove photo", error);
+  }
+}
+
+async function savedState(post: NewsroomPost, version: number): Promise<PublishState> {
+  refreshAfterChange();
+  const article = postToArticle(post);
+  return {
+    status: "success",
+    version: version + 1,
+    title: post.title,
+    href: articlePath(article.lang, article.slug),
+    metas: await editionMetas(article),
+    metaHref: `/admin/stories/${post.id}/edit#meta`,
+  };
+}
+
+export async function publishStory(prev: PublishState, formData: FormData): Promise<PublishState> {
+  const version = prev.version;
+  if (!(await currentAdmin())) return { status: "error", version, message: "signedOut", fields: {} };
+
+  const form = await readStoryForm(formData);
+  if (!form.ok) return { status: "error", version, message: "invalid", fields: form.fields };
+
+  let upload: string | null = null;
+  try {
+    upload = form.photo ? await saveUpload(form.photo) : null;
+    const post = await createPost(form.data, upload ?? (form.data.imageUrl || null));
+    // Saved: the story now uses the upload, so a later error must not delete it.
+    upload = null;
+    return await savedState(post, version);
   } catch (error: unknown) {
     console.error("[admin] publish failed", error);
-    if (photo && image?.startsWith(MEDIA_PREFIX)) await removeUpload(image.slice(MEDIA_PREFIX.length)).catch(() => undefined);
+    await discardUpload(upload);
+    return { status: "error", version, message: "saveFailed", fields: {} };
+  }
+}
+
+/**
+ * Save changes to a published story. The photo is replaced by a new upload or
+ * link, removed when asked, and otherwise kept. A replaced upload is deleted.
+ */
+export async function updateStory(prev: PublishState, formData: FormData): Promise<PublishState> {
+  const version = prev.version;
+  if (!(await currentAdmin())) return { status: "error", version, message: "signedOut", fields: {} };
+  const id = text(formData, "id");
+  if (!id || !POST_ID.test(id)) return { status: "error", version, message: "missing", fields: {} };
+
+  const form = await readStoryForm(formData);
+  if (!form.ok) return { status: "error", version, message: "invalid", fields: form.fields };
+
+  let upload: string | null = null;
+  try {
+    const current = await getPost(id);
+    if (!current) return { status: "error", version, message: "missing", fields: {} };
+    upload = form.photo ? await saveUpload(form.photo) : null;
+    const keep = formData.get("removePhoto") === "on" ? null : current.image;
+    const post = await updatePost(id, form.data, upload ?? (form.data.imageUrl || keep));
+    if (!post) {
+      // Deleted while the admin was editing.
+      await discardUpload(upload);
+      return { status: "error", version, message: "missing", fields: {} };
+    }
+    upload = null;
+    if (post.image !== current.image) await discardUpload(current.image);
+    return await savedState(post, version);
+  } catch (error: unknown) {
+    console.error("[admin] update failed", error);
+    await discardUpload(upload);
+    return { status: "error", version, message: "saveFailed", fields: {} };
+  }
+}
+
+/**
+ * The new story's search and share text in every edition. Translating it here
+ * also saves the translations, so the first reader of each edition doesn't
+ * wait for the translator. The story is already saved, so a failure here only
+ * leaves the preview short; it never turns the publish into an error.
+ */
+async function editionMetas(article: Article): Promise<EditionMeta[]> {
+  try {
+    const [editions, custom] = await Promise.all([
+      Promise.all(LOCALES.map(async (lang) => (await localizeStories([article], lang))[0])),
+      metaOverridesFor(article.id),
+    ]);
+    return editions.map((edition) => {
+      const original = edition.lang === article.lang;
+      return { ...storyMeta(edition, custom[edition.lang]), original, translated: original || edition.title !== article.title };
+    });
+  } catch (error: unknown) {
+    console.error("[admin] could not prepare the story's translations", error);
+    return [{ ...storyMeta(article), original: true, translated: true }];
+  }
+}
+
+/**
+ * Save the admin's own search and share text for each edition of a story.
+ * An empty field goes back to the automatic text.
+ */
+export async function saveStoryMeta(prev: MetaState, formData: FormData): Promise<MetaState> {
+  const version = prev.version;
+  if (!(await currentAdmin())) return { status: "error", version, message: "signedOut", fields: {} };
+  const id = text(formData, "id");
+  if (!id || !POST_ID.test(id)) return { status: "error", version, message: "missing", fields: {} };
+
+  const form = parseMetaForm(Object.fromEntries(formData));
+  if (!form.ok) return { status: "error", version, message: "invalid", fields: form.fields };
+
+  try {
+    if (!(await getPost(id))) return { status: "error", version, message: "missing", fields: {} };
+    await saveMetaOverrides(id, form.overrides);
+    refreshAfterChange();
+    return { status: "success", version: version + 1 };
+  } catch (error: unknown) {
+    console.error("[admin] saving custom meta failed (has pnpm db:setup added the post_meta table?)", error);
     return { status: "error", version, message: "saveFailed", fields: {} };
   }
 }

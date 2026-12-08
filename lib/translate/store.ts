@@ -2,8 +2,8 @@ import { db, isDatabaseConfigured } from "@/lib/db";
 import type { Locale } from "@/lib/i18n";
 
 /**
- * Saved translations (the `translations` table in db/schema.sql), keyed by a
- * hash of the English text. The database is only a cache here: if it is missing
+ * Saved translations (the `translations` table in db/schema.sql), keyed by the
+ * target language and a hash of the original text. The database is only a cache here: if it is missing
  * or unreachable, pages still translate and the failure is logged.
  */
 

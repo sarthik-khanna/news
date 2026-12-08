@@ -22,10 +22,17 @@ function readParam(value: string | string[] | undefined): string {
 /** Devanagari or Gurmukhi letters: the search was typed in Hindi or Punjabi. */
 const INDIC = /[ऀ-ॿ਀-੿]/;
 
-/** Search the English stories, translating a Hindi or Punjabi query first. */
+/**
+ * Search the stories. A Hindi or Punjabi query is also translated to English,
+ * since most stories are English; the words as typed still find newsroom
+ * stories written in that language. Matches on the typed words come first.
+ */
 async function searchStories(stories: Article[], query: string): Promise<Article[]> {
+  const asTyped = searchArticles(stories, query, null);
   const english = INDIC.test(query) ? await translateQuery(query) : null;
-  return searchArticles(stories, english ?? query, null);
+  if (!english) return asTyped;
+  const seen = new Set(asTyped.map((a) => a.id));
+  return [...asTyped, ...searchArticles(stories, english, null).filter((a) => !seen.has(a.id))];
 }
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/search">): Promise<Metadata> {

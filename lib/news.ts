@@ -7,9 +7,10 @@ import { listPosts } from "./newsroom/store";
 import type { Article } from "./types";
 
 /**
- * Every story on the site is an English one: from the feeds or from an English
- * newsroom post. The Hindi and Punjabi editions are these same stories,
- * translated for display by lib/translate.
+ * Every story on the site comes from the English feeds or from our newsroom,
+ * where a post can be written in English, Hindi or Punjabi. All three editions
+ * carry every story, translated for display by lib/translate when it was
+ * written in another language.
  */
 
 /** Seconds between feed refreshes (also used as the pages' ISR window). */
@@ -110,12 +111,12 @@ export function withPhotos(articles: Article[]): Article[] {
 }
 
 /**
- * Our own stories, or none while no database is configured (the site then runs
- * on the feeds alone). Only English posts reach readers; see the note at the top.
+ * Our own stories, in whichever language each was written, or none while no
+ * database is configured (the site then runs on the feeds alone).
  */
 async function ownPosts() {
   if (!isDatabaseConfigured()) return [];
-  return (await listPosts()).filter((p) => p.lang === DEFAULT_LOCALE);
+  return listPosts();
 }
 
 /**

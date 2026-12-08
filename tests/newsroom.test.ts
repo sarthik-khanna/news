@@ -7,11 +7,33 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 const fake = vi.hoisted(() => {
   type Row = Record<string, unknown>;
-  const state = { posts: [] as Row[], media: new Map<string, { mime: string; data: string }>() };
+  const state = { posts: [] as Row[], media: new Map<string, { mime: string; data: string }>(), meta: new Map<string, Row>() };
   const POST_KEYS = ["id", "lang", "category", "title", "summary", "body", "author", "image", "published_at"];
 
   async function query(text: string, params: unknown[] = []): Promise<Row[]> {
     const sql = text.replace(/\s+/g, " ").trim();
+    if (sql.startsWith("SELECT lang, title, description FROM post_meta")) {
+      return [...state.meta.values()].filter((m) => m.post_id === params[0]);
+    }
+    if (sql.startsWith("WITH input AS") && sql.includes("post_meta")) {
+      // Same effect as the real statement: empty editions are cleared, the rest written.
+      const [postId, langs, titles, descriptions] = params as [string, string[], (string | null)[], (string | null)[]];
+      langs.forEach((lang, i) => {
+        const key = `${postId}:${lang}`;
+        if (titles[i] === null && descriptions[i] === null) state.meta.delete(key);
+        else state.meta.set(key, { post_id: postId, lang, title: titles[i], description: descriptions[i] });
+      });
+      return [];
+    }
+    if (sql.startsWith("SELECT") && sql.includes("FROM posts WHERE id")) {
+      return state.posts.filter((p) => p.id === params[0]);
+    }
+    if (sql.startsWith("UPDATE posts")) {
+      const row = state.posts.find((p) => p.id === params[0]);
+      if (!row) return [];
+      ["lang", "category", "title", "summary", "body", "author", "image"].forEach((key, i) => (row[key] = params[i + 1]));
+      return [row];
+    }
     if (sql.startsWith("SELECT") && sql.includes("FROM posts")) {
       return [...state.posts].sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)));
     }
@@ -52,8 +74,10 @@ import { hashPassword, verifyPassword } from "../lib/admin/password";
 import { normalizeEmail } from "../lib/admin/repository";
 import { getArticle, getNewsroomArticles } from "../lib/news";
 import { postToArticle } from "../lib/newsroom/article";
+import { parseMetaForm, storyMeta } from "../lib/newsroom/meta";
+import { metaOverridesFor, readMetaOverrides, saveMetaOverrides } from "../lib/newsroom/meta-store";
 import { cleanText, detectImageType, parsePostInput, type PostInput } from "../lib/newsroom/schema";
-import { createPost, deletePost, listPosts, readUpload, saveUpload } from "../lib/newsroom/store";
+import { createPost, deletePost, getPost, listPosts, readUpload, saveUpload, updatePost } from "../lib/newsroom/store";
 import { idFromSlug } from "../lib/parse";
 
 const validInput = {
@@ -258,16 +282,107 @@ describe("newsroom store", () => {
     expect(article.link).toContain(`/pa/news/`);
   });
 
-  it("serves an English story to readers straight from the database", async () => {
-    const post = await createPost(input({ lang: "en" }));
-    // Found without waiting on any outside feed.
-    expect((await getArticle(post.id))?.title).toBe(post.title);
+  it("serves a Punjabi story to readers straight from the database, in Punjabi", async () => {
+    const post = await createPost(input({ lang: "pa" }));
+    // Found without waiting on any outside feed; the pages translate it for the other editions.
+    expect(await getArticle(post.id)).toMatchObject({ title: post.title, lang: "pa" });
   });
 
-  it("shows readers only English posts, since Hindi and Punjabi are translations of them", async () => {
-    await createPost(input({ lang: "pa" }));
-    await createPost(input({ lang: "hi" }));
-    const english = await createPost(input({ lang: "en" }));
-    expect((await getNewsroomArticles()).map((a) => a.id)).toEqual([english.id]);
+  it("treats a post typed in Punjabi but saved as English (the old form) as Punjabi", async () => {
+    const parsed = parsePostInput({ ...validInput, lang: "en", title: "ਲੁਧਿਆਣਾ ਵਿੱਚ ਨਵਾਂ ਬੱਸ ਅੱਡਾ ਖੁੱਲ੍ਹਿਆ" });
+    if (!parsed.ok) throw new Error("test input should be valid");
+    const article = postToArticle(await createPost(parsed.data));
+    expect(article.lang).toBe("pa");
+    expect(article.link).toContain("/pa/news/");
+    // English typed under English stays English.
+    expect(postToArticle(await createPost(input({ lang: "en" }))).lang).toBe("en");
+  });
+
+  it("edits a story in place, keeping its id and publish time", async () => {
+    const post = await createPost(input({ lang: "en" }), "https://example.com/old.jpg", new Date("2026-12-01T00:00:00Z"));
+    const changed = await updatePost(post.id, input({ lang: "pa", title: "ਲੁਧਿਆਣਾ ਵਿੱਚ ਨਵਾਂ ਬੱਸ ਅੱਡਾ ਖੁੱਲ੍ਹਿਆ", category: "sports" }), null);
+    expect(changed).toMatchObject({ id: post.id, lang: "pa", category: "sports", image: null, publishedAt: post.publishedAt });
+    expect(await getPost(post.id)).toEqual(changed);
+    expect(await listPosts()).toHaveLength(1);
+  });
+
+  it("finds nothing to edit once a story is gone", async () => {
+    expect(await getPost("0000000000")).toBeNull();
+    expect(await updatePost("0000000000", input(), null)).toBeNull();
+  });
+
+  it("shows readers posts written in every language", async () => {
+    const punjabi = await createPost(input({ lang: "pa" }), null, new Date("2026-12-01T00:00:00Z"));
+    const hindi = await createPost(input({ lang: "hi" }), null, new Date("2026-12-02T00:00:00Z"));
+    const english = await createPost(input({ lang: "en" }), null, new Date("2026-12-03T00:00:00Z"));
+    expect((await getNewsroomArticles()).map((a) => a.id)).toEqual([english.id, hindi.id, punjabi.id]);
+  });
+});
+
+describe("storyMeta", () => {
+  it("describes a story for search and sharing in its own language, with every edition listed", async () => {
+    const parsed = parsePostInput({ ...validInput, lang: "pa", summary: "ਸ਼ਹਿਰ ਵਿੱਚ ".repeat(30).trim() });
+    if (!parsed.ok) throw new Error("test input should be valid");
+    const post = await createPost(parsed.data);
+    const meta = storyMeta(postToArticle(post));
+    expect(meta).toMatchObject({ lang: "pa", title: post.title, locale: "pa_IN" });
+    expect(meta.description.length).toBeLessThanOrEqual(180);
+    expect(meta.description.endsWith("…")).toBe(true);
+    expect(meta.path.startsWith("/pa/news/")).toBe(true);
+    expect(Object.keys(meta.alternates)).toEqual(["en-IN", "hi-IN", "pa-IN", "x-default"]);
+    expect(meta.alternates["x-default"]).toBe(meta.alternates["en-IN"]);
+    expect(meta.alternates["en-IN"].startsWith("/news/")).toBe(true);
+  });
+});
+
+describe("custom search and share text", () => {
+  const article = {
+    id: "abcdef0123", slug: "bus-terminal-abcdef0123", lang: "en" as const, category: "news" as const,
+    title: "Ludhiana gets a new bus terminal", summary: "The city opened a bus terminal.", link: "", image: null,
+    source: "Taran Updates", author: "Desk", publishedAt: "2026-12-01T00:00:00Z", origin: "newsroom" as const,
+  };
+
+  it("uses the admin's text where given, the automatic text elsewhere", () => {
+    expect(storyMeta(article)).toMatchObject({ title: article.title, description: article.summary, custom: false });
+    expect(storyMeta(article, { title: "Bus terminal opens", description: null })).toMatchObject({
+      title: "Bus terminal opens",
+      description: article.summary,
+      custom: true,
+    });
+  });
+
+  it("reads the form: tidies text, treats empty as automatic, refuses text too long", () => {
+    const ok = parseMetaForm({ title_en: "  Bus   terminal opens ", description_en: "", title_pa: "ਨਵਾਂ ਬੱਸ ਅੱਡਾ" });
+    expect(ok).toEqual({
+      ok: true,
+      overrides: {
+        en: { title: "Bus terminal opens", description: null },
+        hi: { title: null, description: null },
+        pa: { title: "ਨਵਾਂ ਬੱਸ ਅੱਡਾ", description: null },
+      },
+    });
+    expect(parseMetaForm({ title_hi: "x".repeat(121), description_pa: "y".repeat(301) })).toEqual({
+      ok: false,
+      fields: { title_hi: true, description_pa: true },
+    });
+  });
+
+  it("saves per edition and clears an edition left empty", async () => {
+    const empty = { title: null, description: null };
+    await saveMetaOverrides("abcdef0123", { en: { title: "Bus terminal opens", description: null }, hi: empty, pa: { title: null, description: "ਵੇਰਵਾ" } });
+    expect(await readMetaOverrides("abcdef0123")).toEqual({
+      en: { title: "Bus terminal opens", description: null },
+      pa: { title: null, description: "ਵੇਰਵਾ" },
+    });
+    await saveMetaOverrides("abcdef0123", { en: empty, hi: empty, pa: empty });
+    expect(await readMetaOverrides("abcdef0123")).toEqual({});
+  });
+
+  it("gives reader pages the automatic text when the table can't be read", async () => {
+    const quiet = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const broken = vi.spyOn(fake, "query").mockRejectedValueOnce(new Error('relation "post_meta" does not exist'));
+    expect(await metaOverridesFor("abcdef0123")).toEqual({});
+    broken.mockRestore();
+    quiet.mockRestore();
   });
 });

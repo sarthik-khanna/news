@@ -1,7 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   currentAdmin: vi.fn(),
+  createPost: vi.fn(),
+  saveMetaOverrides: vi.fn(),
+  metaOverridesFor: vi.fn(async () => ({})),
+  getPost: vi.fn(),
+  updatePost: vi.fn(),
+  removeUpload: vi.fn(),
+  saveUpload: vi.fn(),
   deletePost: vi.fn(),
   revalidatePath: vi.fn(),
   updateTag: vi.fn(),
@@ -19,16 +26,21 @@ vi.mock("@/lib/admin/session", () => ({
   endSession: vi.fn(),
   startSession: vi.fn(),
 }));
+vi.mock("@/lib/newsroom/meta-store", () => ({ saveMetaOverrides: mocks.saveMetaOverrides, metaOverridesFor: mocks.metaOverridesFor }));
+// No database: translations are kept in memory only.
+vi.mock("@/lib/db", () => ({ db: vi.fn(), isDatabaseConfigured: () => false }));
 vi.mock("@/lib/newsroom/store", () => ({
-  createPost: vi.fn(),
+  createPost: mocks.createPost,
+  getPost: mocks.getPost,
+  updatePost: mocks.updatePost,
   deletePost: mocks.deletePost,
   MEDIA_PREFIX: "/media/",
   POSTS_TAG: "newsroom-posts",
-  removeUpload: vi.fn(),
-  saveUpload: vi.fn(),
+  removeUpload: mocks.removeUpload,
+  saveUpload: mocks.saveUpload,
 }));
 
-import { deleteStory } from "../app/admin/actions";
+import { deleteStory, publishStory, saveStoryMeta, updateStory } from "../app/admin/actions";
 import { categoryLabels, summarize, weeklyCounts } from "../lib/admin/dashboard";
 import { GAMING } from "../lib/feeds";
 import type { NewsroomPost } from "../lib/newsroom/schema";
@@ -158,5 +170,166 @@ describe("deleteStory action", () => {
     mocks.currentAdmin.mockResolvedValue(null);
     await expect(deleteStory("0123456789")).rejects.toThrow("redirect:/admin/login");
     expect(mocks.deletePost).not.toHaveBeenCalled();
+  });
+});
+
+describe("publishStory action", () => {
+  const punjabi = {
+    title: "ਲੁਧਿਆਣਾ ਵਿੱਚ ਨਵਾਂ ਬੱਸ ਅੱਡਾ ਖੁੱਲ੍ਹਿਆ",
+    summary: "ਸ਼ਹਿਰ ਨੇ ਸ਼ੁੱਕਰਵਾਰ ਨੂੰ 40 ਬੇਆਂ ਵਾਲਾ ਨਵਾਂ ਬੱਸ ਅੱਡਾ ਖੋਲ੍ਹਿਆ, ਜੋ ਘੰਟਾ ਘਰ ਨੇੜੇ ਪੁਰਾਣੇ ਅੱਡੇ ਦੀ ਥਾਂ ਲਵੇਗਾ।",
+    body: "ਅੱਡਾ ਬਣਾਉਣ ਵਿੱਚ ਦੋ ਸਾਲ ਲੱਗੇ। ".repeat(10).trim(),
+    author: "ਹਰਪ੍ਰੀਤ ਕੌਰ",
+  };
+
+  function form(fields: Record<string, string>): FormData {
+    const data = new FormData();
+    for (const [key, value] of Object.entries(fields)) data.set(key, value);
+    return data;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.currentAdmin.mockResolvedValue({ id: 1, email: "admin@example.com", passwordHash: "x" });
+    mocks.createPost.mockImplementation(async (input: { lang: "pa" }) => post("abcdef0123", 0, { ...input, ...punjabi }));
+    // Stand-in for Google: "translates" by prefixing the target language.
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const to = new URL(url).searchParams.get("tl");
+      const sent = (init.body as URLSearchParams).getAll("q");
+      return new Response(JSON.stringify(sent.map((t) => [`${to}:${t}`, "pa"])), { status: 200 });
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("saves a Punjabi story as Punjabi and shows its meta in all three editions", async () => {
+    const result = await publishStory({ status: "idle", version: 0 }, form({ lang: "pa", category: "news", imageUrl: "", ...punjabi }));
+    expect(mocks.createPost).toHaveBeenCalledWith(expect.objectContaining({ lang: "pa", title: punjabi.title }), null);
+    if (result.status !== "success") throw new Error(`expected success, got ${result.status}`);
+    expect(result.href.startsWith("/pa/news/")).toBe(true);
+
+    const byLang = Object.fromEntries(result.metas.map((m) => [m.lang, m]));
+    expect(Object.keys(byLang)).toEqual(["en", "hi", "pa"]);
+    expect(byLang.pa).toMatchObject({ title: punjabi.title, original: true, translated: true, locale: "pa_IN" });
+    expect(byLang.en).toMatchObject({ title: `en:${punjabi.title}`, original: false, translated: true, locale: "en_IN" });
+    expect(byLang.en.path.startsWith("/news/")).toBe(true);
+    expect(byLang.hi).toMatchObject({ title: `hi:${punjabi.title}`, description: `hi:${punjabi.summary}` });
+  });
+
+  it("still publishes when the translator is down, marking the editions not yet translated", async () => {
+    const quiet = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", async () => new Response("busy", { status: 503 }));
+    // A headline the earlier test hasn't put in the translation memory.
+    const story = { ...punjabi, title: "ਅੰਮ੍ਰਿਤਸਰ ਵਿੱਚ ਨਵਾਂ ਪੁਲ ਖੁੱਲ੍ਹਿਆ" };
+    mocks.createPost.mockImplementation(async (input: { lang: "pa" }) => post("abcdef0124", 0, { ...input, ...story }));
+    const result = await publishStory({ status: "idle", version: 0 }, form({ lang: "pa", category: "news", imageUrl: "", ...story }));
+    if (result.status !== "success") throw new Error(`expected success, got ${result.status}`);
+    expect(result.metas.find((m) => m.lang === "en")).toMatchObject({ title: story.title, translated: false });
+    quiet.mockRestore();
+  });
+
+  const OLD_UPLOAD = "/media/00000000-0000-0000-0000-000000000000.png";
+  const NEW_UPLOAD = "/media/11111111-1111-1111-1111-111111111111.png";
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const edit = (extra: Record<string, string> = {}) => form({ id: "abcdef0123", lang: "pa", category: "sports", imageUrl: "", ...punjabi, ...extra });
+  const saved = (input: object, image: string | null) => post("abcdef0123", 0, { ...input, ...punjabi, image });
+
+  it("saves an edit and keeps the photo when none is chosen", async () => {
+    mocks.getPost.mockResolvedValue(post("abcdef0123", 3, { image: OLD_UPLOAD }));
+    mocks.updatePost.mockImplementation(async (_id: string, input: object, image: string | null) => saved(input, image));
+    const result = await updateStory({ status: "idle", version: 4 }, edit());
+    expect(mocks.updatePost).toHaveBeenCalledWith("abcdef0123", expect.objectContaining({ lang: "pa", category: "sports" }), OLD_UPLOAD);
+    expect(result).toMatchObject({ status: "success", version: 5, title: punjabi.title });
+    expect(mocks.removeUpload).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/[lang]", "layout");
+  });
+
+  it("replaces an uploaded photo and deletes the old file", async () => {
+    mocks.getPost.mockResolvedValue(post("abcdef0123", 3, { image: OLD_UPLOAD }));
+    mocks.saveUpload.mockResolvedValue(NEW_UPLOAD);
+    mocks.updatePost.mockImplementation(async (_id: string, input: object, image: string | null) => saved(input, image));
+    const data = edit();
+    data.set("imageFile", new File([PNG], "new.png", { type: "image/png" }));
+    await updateStory({ status: "idle", version: 0 }, data);
+    expect(mocks.updatePost).toHaveBeenCalledWith("abcdef0123", expect.anything(), NEW_UPLOAD);
+    expect(mocks.removeUpload).toHaveBeenCalledWith(OLD_UPLOAD.slice("/media/".length));
+  });
+
+  it("removes the photo when asked", async () => {
+    mocks.getPost.mockResolvedValue(post("abcdef0123", 3, { image: "https://example.com/old.jpg" }));
+    mocks.updatePost.mockImplementation(async (_id: string, input: object, image: string | null) => saved(input, image));
+    await updateStory({ status: "idle", version: 0 }, edit({ removePhoto: "on" }));
+    expect(mocks.updatePost).toHaveBeenCalledWith("abcdef0123", expect.anything(), null);
+  });
+
+  it("says the story is gone, and keeps no new upload, when it was deleted meanwhile", async () => {
+    mocks.getPost.mockResolvedValue(post("abcdef0123", 3));
+    mocks.saveUpload.mockResolvedValue(NEW_UPLOAD);
+    mocks.updatePost.mockResolvedValue(null);
+    const data = edit();
+    data.set("imageFile", new File([PNG], "new.png", { type: "image/png" }));
+    expect(await updateStory({ status: "idle", version: 0 }, data)).toMatchObject({ status: "error", message: "missing" });
+    expect(mocks.removeUpload).toHaveBeenCalledWith(NEW_UPLOAD.slice("/media/".length));
+  });
+
+  it("refuses an edit with a bad id or when signed out, without touching the database", async () => {
+    expect(await updateStory({ status: "idle", version: 0 }, edit({ id: "1; DROP TABLE posts" }))).toMatchObject({ message: "missing" });
+    mocks.currentAdmin.mockResolvedValue(null);
+    expect(await updateStory({ status: "idle", version: 0 }, edit())).toMatchObject({ message: "signedOut" });
+    expect(mocks.getPost).not.toHaveBeenCalled();
+    expect(mocks.updatePost).not.toHaveBeenCalled();
+  });
+
+  it("refuses a language the site doesn't publish in", async () => {
+    const result = await publishStory({ status: "idle", version: 0 }, form({ lang: "fr", category: "news", imageUrl: "", ...punjabi }));
+    expect(result).toMatchObject({ status: "error", message: "invalid", fields: { lang: true } });
+    expect(mocks.createPost).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveStoryMeta action", () => {
+  function form(fields: Record<string, string>): FormData {
+    const data = new FormData();
+    for (const [key, value] of Object.entries(fields)) data.set(key, value);
+    return data;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.currentAdmin.mockResolvedValue({ id: 1, email: "admin@example.com", passwordHash: "x" });
+    mocks.getPost.mockResolvedValue(post("abcdef0123", 1, { lang: "pa" }));
+  });
+
+  it("saves each edition's text and refreshes the reader pages", async () => {
+    const result = await saveStoryMeta({ status: "idle", version: 2 }, form({ id: "abcdef0123", title_en: "Bus terminal opens", description_hi: "नया बस अड्डा" }));
+    expect(result).toEqual({ status: "success", version: 3 });
+    expect(mocks.saveMetaOverrides).toHaveBeenCalledWith("abcdef0123", {
+      en: { title: "Bus terminal opens", description: null },
+      hi: { title: null, description: "नया बस अड्डा" },
+      pa: { title: null, description: null },
+    });
+    expect(mocks.updateTag).toHaveBeenCalledWith("newsroom-posts");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/[lang]", "layout");
+  });
+
+  it("marks text that is too long and saves nothing", async () => {
+    const result = await saveStoryMeta({ status: "idle", version: 0 }, form({ id: "abcdef0123", title_pa: "ਸ".repeat(121) }));
+    expect(result).toMatchObject({ status: "error", message: "invalid", fields: { title_pa: true } });
+    expect(mocks.saveMetaOverrides).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing story, a bad id, or a signed-out visitor", async () => {
+    mocks.getPost.mockResolvedValue(null);
+    expect(await saveStoryMeta({ status: "idle", version: 0 }, form({ id: "abcdef0123" }))).toMatchObject({ message: "missing" });
+    expect(await saveStoryMeta({ status: "idle", version: 0 }, form({ id: "../etc" }))).toMatchObject({ message: "missing" });
+    mocks.currentAdmin.mockResolvedValue(null);
+    expect(await saveStoryMeta({ status: "idle", version: 0 }, form({ id: "abcdef0123" }))).toMatchObject({ message: "signedOut" });
+    expect(mocks.saveMetaOverrides).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed save, so the form can say so", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.saveMetaOverrides.mockRejectedValue(new Error('relation "post_meta" does not exist'));
+    expect(await saveStoryMeta({ status: "idle", version: 0 }, form({ id: "abcdef0123", title_en: "Hi" }))).toMatchObject({ message: "saveFailed" });
+    quiet.mockRestore();
   });
 });
